@@ -4,9 +4,11 @@ import {Scene, TimeCtx, clamp} from '../kit';
 import {C, F} from '../theme';
 import {HL} from './config';
 import {HL_LINES, HL_TEMPO, HL_VO_OFFSET, HL_WORDS} from './vo';
-import {H1Dallas, H2Trust, H3Title, H4Window, H5Ember, H6Phones, H7Close} from './scenes';
+import {H1Dallas, H2Trust, H3Title, H4Window, H5Break, H5Ember, H6Phones, H7Close, H8Checklist} from './scenes';
 
-export const HL_FRAMES = 900;
+export const INSERT_AT = 723; // after "…seals every packet."
+export const INSERT = 255; // break (120) + checklist (135)
+export const HL_FRAMES = 900 + INSERT;
 export const HL_HAS_VO = true; // public/hl-vo.mp3 is the uploaded take, sped up 1.1x
 const T = (s: number) => (s / HL_TEMPO + HL_VO_OFFSET) * 30; // VO seconds → frame
 
@@ -17,12 +19,16 @@ const CUTS: [React.FC, number, [number[], number[]]][] = [
   [H3Title, 59, [[0, 59], [0, 85]]],
   [H4Window, 266, [[0, 30, 64, 126, 152, 266], [0, 20, 46, 72, 224, 276]]],
   [H5Ember, 94, [[0, 94], [0, 122]]],
+  [H5Break, 120, [[0, 120], [0, 120]]],
+  [H8Checklist, 135, [[0, 135], [0, 110]]],
   [H6Phones, 70, [[0, 70], [10, 100]]],
   [H7Close, 105, [[0, 105], [0, 110]]],
 ];
 
 const Subs: React.FC = () => {
-  const f = useCurrentFrame();
+  const rf = useCurrentFrame();
+  if (rf >= INSERT_AT && rf < INSERT_AT + INSERT) return null; // inserted scenes carry their own text
+  const f = rf >= INSERT_AT + INSERT ? rf - INSERT : rf;
   if (f >= 795) return null; // end card carries the last line
   const t = (f / 30 - HL_VO_OFFSET) * HL_TEMPO;
   let li = 0;
@@ -69,11 +75,19 @@ export const HL30: React.FC = () => {
       })}
       <Subs />
       {HL_HAS_VO && (
-        <Sequence from={Math.round(HL_VO_OFFSET * 30)}>
-          <Audio src={staticFile('hl-vo.mp3')} />
-        </Sequence>
+        <>
+          <Sequence from={9} durationInFrames={INSERT_AT - 9}>
+            <Audio src={staticFile('hl-vo.mp3')} />
+          </Sequence>
+          <Sequence from={INSERT_AT + INSERT}>
+            <Audio src={staticFile('hl-vo.mp3')} startFrom={INSERT_AT - 9} />
+          </Sequence>
+        </>
       )}
-      <Audio src={staticFile('bed.m4a')} volume={(f) => interpolate(f, [0, 20, 860, 900], [0, 0.5, 0.5, 0], clamp)} />
+      <Audio
+        src={staticFile('bed.m4a')}
+        volume={(f) => interpolate(f, [0, 20, INSERT_AT - 10, INSERT_AT + 10, INSERT_AT + INSERT - 10, INSERT_AT + INSERT + 10, HL_FRAMES - 40, HL_FRAMES], [0, 0.5, 0.5, 0.9, 0.9, 0.5, 0.5, 0], clamp)}
+      />
     </AbsoluteFill>
   );
 };
