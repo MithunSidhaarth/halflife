@@ -178,10 +178,10 @@ The queue never holds more than its capacity.
 sponsor scenarios passing [confirm]
 1M · 0
 random events fuzzed · invariant violations
-Test output in the app’s proof drawer and the repo
+Try to break it: inject your own traffic in the app
 11
 
-> Notes: The sponsor's rules become four invariants. They're asserted after every single tick, in the scenario tests and in a fuzz run of one million random events with zero violations. Open the proof drawer in the app to show the live test results, and confirm the 5 of 5 before presenting.
+> Notes: The sponsor's rules become four invariants. They're asserted after every single tick, in the scenario tests and in a fuzz run of one million random events with zero violations. If asked: the proof drawer in the app runs 1M events; the repo’s unit test runs 200k on every test run. Open the proof drawer in the app to show the live test results, and confirm the 5 of 5 before presenting.
 
 ### 12. next
 What’s next

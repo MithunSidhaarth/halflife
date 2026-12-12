@@ -39,6 +39,8 @@ Click any sent message to open the Why panel. "Every decision comes with a reaso
 
 Open the proof drawer. "Four invariants checked on every tick: never late, never early, retries never extend life, never over capacity. All five sponsor scenarios pass, and the core survives a fuzz run of a million random events with zero violations."
 
+If a judge is curious, hand them the "try to break it" injector: "Throw any traffic you like at it. The invariants are checked live."
+
 ## 2:40 to 3:00 · Close (deck slide 13)
 
 "One pure core, driving the app, the tests and the fuzzer. Next stop is a C port, a real radio and an ESP32. Lastcall: nothing important dies in the queue."
@@ -51,4 +53,5 @@ Leave slide 13 up for questions.
 - **Can low priority starve?** There's an optional aging toggle. It's off for Test 1 so priority order is pure.
 - **What happens on a failed send?** Only the next retry time moves, clamped to the deadline. The 10-second life never resets.
 - **Will it fit on a device?** The core has no timers or I/O, so a fixed-memory C port with no malloc is our next step.
+- **How big is the fuzz run?** One million random events in the app’s proof drawer, 200,000 on every repo test run. Zero violations.
 - **Is it deterministic?** Yes. The clock is injected, so any run can be replayed tick by tick.
