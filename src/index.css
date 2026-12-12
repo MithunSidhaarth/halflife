@@ -103,6 +103,7 @@ input[type='range'].scrub::-moz-range-thumb {
 
 /* ---------------- hero + site shell ---------------- */
 html { scroll-behavior: smooth; }
+html, body { overflow-x: clip; }
 canvas { touch-action: pan-y; }
 
 .hero-fallback {

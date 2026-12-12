@@ -65,7 +65,7 @@ const TAPE = ['every message knows its deadline', 'priority first', 'formation t
 export function Marquee() {
   const row = [...TAPE, ...TAPE];
   return (
-    <div className="-mx-5 overflow-hidden border-y border-line bg-panel/40 py-3 md:-mx-10" aria-hidden>
+    <div className="ml-[calc(50%-50vw)] w-screen overflow-hidden border-y border-line bg-panel/40 py-3" aria-hidden>
       <div className="marquee flex w-max gap-10 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.18em] text-soft">
         {row.map((t, i) => (
           <span key={i} className="flex items-center gap-10">

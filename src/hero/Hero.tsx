@@ -52,7 +52,7 @@ export function Hero() {
   const copyY = useTransform(scrollYProgress, [0, 1], ['0%', '-30%']);
 
   return (
-    <section ref={ref} className="relative -mx-5 h-[100svh] min-h-[640px] overflow-hidden md:-mx-10">
+    <section ref={ref} className="relative ml-[calc(50%-50vw)] h-[100svh] min-h-[640px] w-screen overflow-hidden">
       {/* 3D */}
       <motion.div style={{ y: canvasY, opacity: canvasO }} className="absolute inset-0">
         <div className="hero-fallback absolute inset-0" />
@@ -72,7 +72,7 @@ export function Hero() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-ink to-transparent" />
 
       {/* Masthead */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between px-5 pt-5 md:px-10">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto flex max-w-[1480px] items-start justify-between px-5 pt-5 md:px-10">
         <a href="/" className="pointer-events-auto flex items-center gap-2.5">
           <Mark />
           <span className="hidden font-display text-[19px] font-semibold tracking-tight sm:inline">lastcall</span>
@@ -87,7 +87,7 @@ export function Hero() {
 
       {/* Copy */}
       <motion.div style={{ y: copyY }} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-5 pb-10 md:px-10 md:pb-14">
-        <div className="grid items-end gap-8 lg:grid-cols-[1.4fr_1fr]">
+        <div className="mx-auto grid max-w-[1480px] items-end gap-8 lg:grid-cols-[1.4fr_1fr]">
           <div>
             <motion.div
               initial={{ opacity: 0, y: 8 }}
@@ -136,9 +136,6 @@ export function Hero() {
         </div>
       </motion.div>
 
-      <a href="#lab" className="scroll-cue absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 font-mono text-[10px] uppercase tracking-[0.3em] text-mute md:block">
-        scroll
-      </a>
     </section>
   );
 }

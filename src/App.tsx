@@ -79,7 +79,7 @@ export default function App() {
       </div>
 
       {/* ---------- scenario rail ---------- */}
-      <div className="sticky top-0 z-20 -mx-5 border-y border-line bg-ink/85 px-5 backdrop-blur md:-mx-10 md:px-10">
+      <div className="sticky top-0 z-20 -mx-5 border-y border-line bg-ink/85 px-5 shadow-[0_0_0_100vmax_rgba(15,17,21,0.85)] backdrop-blur [clip-path:inset(0_-100vmax)] md:-mx-10 md:px-10">
         <div className="flex gap-1 overflow-x-auto py-2">
           {scenarios.map((s) => (
             <Tab key={s.key} active={view === s.key} onClick={() => go(s.key)} n={s.n} label={s.title} />
