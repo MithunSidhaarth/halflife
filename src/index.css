@@ -158,3 +158,14 @@ canvas { touch-action: pan-y; }
 .marquee { animation: marq 38s linear infinite; }
 @keyframes marq { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .marquee, .scroll-cue::after { animation: none; } }
+.tile { transition: transform 0.15s, border-color 0.25s, background 0.25s; -webkit-tap-highlight-color: transparent; }
+.tile:hover { border-color: var(--color-soft); }
+.tile:active { transform: scale(0.97); }
+.ripple { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 999px; opacity: 0.45; pointer-events: none; animation: rip 0.65s ease-out forwards; }
+@keyframes rip { to { transform: scale(40); opacity: 0; } }
+.radar-sweep { animation: sweep 4s linear infinite; transform-origin: 0 0; }
+@keyframes sweep { to { transform: rotate(360deg); } }
+.flow { animation: flow 0.8s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -12; } }
+.ping-ring { animation: pring 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pring { from { transform: scale(1); opacity: 0.8 } to { transform: scale(3); opacity: 0 } }

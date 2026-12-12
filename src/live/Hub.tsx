@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchFleet, type DeviceRow, type DropRow, type MessageRow } from './net';
 import { DeviceEngine } from './engine';
 import { pc } from '../ui/lib';
+import { Spotlight } from '../hero/fx';
 
 const t = (s: string) => new Date(s).getTime();
 const ONLINE_MS = 8000;
@@ -76,20 +77,35 @@ export default function Hub() {
 
   return (
     <div className="mx-auto max-w-[1480px] px-5 pb-20 pt-6 md:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
-        <div className="flex items-baseline gap-3">
-          <a href="/" className="font-display text-xl font-semibold tracking-tight">lastcall</a>
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber">city hub · live</span>
-        </div>
-        <div className="flex items-center gap-2 font-mono text-[11px]">
-          <span className="text-mute">{err ? <span className="text-ember">receiver unreachable</span> : 'polling every 1 s'}</span>
-          <a href="/?mode=device" target="_blank" rel="noreferrer" className="rounded-md border border-line px-3 py-1.5 text-soft hover:text-paper">open a device ↗</a>
-          <button type="button" onClick={() => addVirtual(5)} className="rounded-md bg-paper px-3 py-1.5 text-ink hover:bg-amber">+5 virtual devices</button>
-          {vCount > 0 && <button type="button" onClick={stopVirtual} className="rounded-md border border-line px-3 py-1.5 text-soft hover:text-paper">stop {vCount}</button>}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <a href="/" className="font-display text-xl font-semibold tracking-tight">lastcall</a>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span className="notch flex items-center gap-2 rounded-full bg-black px-3.5 py-2 ring-1 ring-white/10">
+            <span className={clsx('h-2 w-2 rounded-full', err ? 'bg-ember' : 'bg-ok shadow-[0_0_10px_#7EE2A8]')} />
+            {err ? <span className="text-ember">receiver unreachable</span> : <span className="text-soft">live · polling every 1 s</span>}
+          </span>
         </div>
       </header>
 
-      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-6 mt-6">
+      <section className="relative mt-6 grid items-center gap-8 overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-panel to-ink p-6 md:grid-cols-[1.1fr_1fr] md:p-10">
+        <div className="relative z-10">
+          <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-amber">city hub · live</div>
+          <h1 className="mt-3 font-display text-[clamp(2.2rem,5vw,4.4rem)] font-medium leading-[0.95] tracking-[-0.04em]">
+            Every device.<br /><span className="text-soft">One deadline each.</span>
+          </h1>
+          <p className="mt-4 max-w-md text-[14px] leading-relaxed text-soft">
+            Phones and virtual nodes run the scheduler on their own clocks. What reaches this hub, and what they gave up on, shows up here as it happens.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <button type="button" onClick={() => addVirtual(5)} className="btn-primary"><span className="relative z-10">+5 virtual devices</span></button>
+            <a href="/?mode=device" target="_blank" rel="noreferrer" className="btn-ghost">Open a device ↗</a>
+            {vCount > 0 && <button type="button" onClick={stopVirtual} className="btn-ghost">Stop {vCount}</button>}
+          </div>
+        </div>
+        <Radar devices={devices} now={now} />
+      </section>
+
+      <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-6">
         <Kpi k="devices online" v={`${online.length}`} sub={`${devices.length} seen`} />
         <Kpi k="delivered" v={totalSent.toLocaleString()} sub="all devices" />
         <Kpi k="dropped on device" v={totalDropped.toLocaleString()} sub="with reasons" />
@@ -105,9 +121,9 @@ export default function Hub() {
             {devices.slice(0, 24).map((d) => {
               const on = !!d.last_seen && now - t(d.last_seen) < ONLINE_MS;
               return (
-                <motion.div key={d.device_id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className={clsx('rounded-lg border p-3', on ? 'border-sky/30 bg-panel' : 'border-line bg-panel/50')}>
+                <motion.div key={d.device_id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} whileHover={{ y: -3 }} className={clsx('rounded-xl border p-3 transition-colors', on ? 'border-sky/30 bg-panel shadow-[0_10px_30px_-18px_#5CC8FF]' : 'border-line bg-panel/50')}>
                   <div className="flex items-center gap-2">
-                    <span className={clsx('h-2 w-2 rounded-full', on ? 'bg-sky' : 'bg-mute')} />
+                    <span className={clsx('relative h-2 w-2 rounded-full', on ? 'bg-sky' : 'bg-mute')}>{on && <span className="absolute inset-0 animate-ping rounded-full bg-sky/60" />}</span>
                     <span className="truncate font-display text-[15px] font-medium">{d.name}</span>
                     {d.device_id.startsWith('sim-') ? <span className="ml-auto font-mono text-[9px] text-mute">virtual</span> : <span className="ml-auto font-mono text-[9px] text-amber">phone</span>}
                   </div>
@@ -124,7 +140,7 @@ export default function Hub() {
       </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <section className="min-w-0 rounded-xl border border-line bg-panel p-5">
+        <Spotlight className="min-w-0 rounded-2xl border border-line bg-panel p-5">
           <Title text="Arrivals" right="what actually reached the hub" />
           <div className="grid grid-cols-[2.5rem_6rem_1fr_4.5rem_3rem] gap-x-3 border-b border-line pb-2 font-mono text-[9px] uppercase tracking-[0.16em] text-mute">
             <span>pri</span><span>device</span><span>message</span><span className="text-right">age sent</span><span className="text-right">tries</span>
@@ -146,9 +162,9 @@ export default function Hub() {
               })}
             </AnimatePresence>
           </ol>
-        </section>
+        </Spotlight>
 
-        <section className="min-w-0 rounded-xl border border-line bg-panel p-5">
+        <Spotlight className="min-w-0 rounded-2xl border border-line bg-panel p-5">
           <Title text="Drop receipts" right="what devices gave up on, and why" />
           <ol className="max-h-[560px] space-y-2 overflow-hidden">
             <AnimatePresence initial={false}>
@@ -167,7 +183,7 @@ export default function Hub() {
               })}
             </AnimatePresence>
           </ol>
-        </section>
+        </Spotlight>
       </div>
 
       <p className="mt-10 max-w-3xl text-[12px] leading-relaxed text-mute">
@@ -182,7 +198,7 @@ export default function Hub() {
 
 function Kpi({ k, v, sub, tone }: { k: string; v: string; sub?: string; tone?: 'ok' | 'bad' | 'amber' }) {
   return (
-    <div className="bg-panel p-4">
+    <div className="bg-panel p-4 transition-colors hover:bg-card">
       <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-mute">{k}</div>
       <div className={clsx('mt-1 font-display text-3xl font-medium tabular', tone === 'ok' ? 'text-ok' : tone === 'bad' ? 'text-ember' : tone === 'amber' ? 'text-amber' : 'text-paper')}>{v}</div>
       {sub && <div className="font-mono text-[10px] text-mute">{sub}</div>}
@@ -195,6 +211,41 @@ function Title({ text, right }: { text: string; right?: string }) {
     <div className="mb-3 flex items-baseline justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-mute">
       <span>{text}</span>
       {right && <span className="normal-case tracking-normal">{right}</span>}
+    </div>
+  );
+}
+
+/** Devices around the hub. A line lights up for each device heard from in the last 8 s. */
+function Radar({ devices, now }: { devices: DeviceRow[]; now: number }) {
+  const list = devices.slice(0, 24);
+  return (
+    <div className="relative mx-auto aspect-square w-full max-w-[420px]">
+      <svg viewBox="-110 -110 220 220" className="absolute inset-0 h-full w-full">
+        <defs>
+          <radialGradient id="rg"><stop offset="0" stopColor="#5CC8FF" stopOpacity="0.18" /><stop offset="1" stopColor="#5CC8FF" stopOpacity="0" /></radialGradient>
+          <linearGradient id="sweep" x1="0" x2="1"><stop offset="0" stopColor="#5CC8FF" stopOpacity="0" /><stop offset="1" stopColor="#5CC8FF" stopOpacity="0.35" /></linearGradient>
+        </defs>
+        <circle r="100" fill="url(#rg)" />
+        {[35, 65, 95].map((r) => <circle key={r} r={r} fill="none" stroke="#2A303A" strokeDasharray="2 4" />)}
+        <g className="radar-sweep"><path d="M0 0 L100 0 A100 100 0 0 0 70.7 -70.7 Z" fill="url(#sweep)" /></g>
+        {list.map((d, i) => {
+          const on = !!d.last_seen && now - t(d.last_seen) < ONLINE_MS;
+          const ang = (i / Math.max(list.length, 1)) * Math.PI * 2 - Math.PI / 2;
+          const r = 55 + (i % 3) * 18;
+          const x = Math.cos(ang) * r, y = Math.sin(ang) * r;
+          return (
+            <g key={d.device_id}>
+              <line x1="0" y1="0" x2={x} y2={y} stroke={on ? '#5CC8FF' : '#2A303A'} strokeOpacity={on ? 0.55 : 0.6} strokeDasharray={on ? '3 3' : '1 4'} className={on ? 'flow' : ''} />
+              <circle cx={x} cy={y} r={on ? 4 : 3} fill={on ? '#5CC8FF' : '#6B7380'} />
+              {on && <circle cx={x} cy={y} r="4" fill="none" stroke="#5CC8FF" className="ping-ring" />}
+              <text x={x} y={y + 12} textAnchor="middle" fontSize="6" fill="#AEB6C2" fontFamily="JetBrains Mono, monospace">{d.name}</text>
+            </g>
+          );
+        })}
+        <circle r="9" fill="#0F1115" stroke="#FF9F43" />
+        <circle r="3.5" fill="#FF9F43" className="ember-dot" />
+      </svg>
+      {list.length === 0 && <div className="absolute inset-x-0 bottom-2 text-center font-mono text-[10px] text-mute">waiting for the first device</div>}
     </div>
   );
 }

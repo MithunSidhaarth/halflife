@@ -70,57 +70,74 @@ export default function Device() {
     { label: 'Telemetry ×10', sub: 'P1 · burst', p: 1, go: () => { for (let i = 0; i < 10; i++) engine.form({ label: `reading ${i + 1}`, priority: 1 + (i % 2), kind: 'unicast', dest: 'hub', size: 24 }); } },
   ];
 
+  const tone = status === 'open' ? '#5CC8FF' : status === 'flaky' ? '#FF9F43' : '#FF6B3D';
   return (
-    <div className="mx-auto min-h-screen max-w-xl px-4 pb-16 pt-5">
-      <header className="flex items-center justify-between">
+    <div className="relative mx-auto min-h-screen max-w-xl px-4 pb-16 pt-4">
+      {/* edge glow follows the radio, like a phone's notification light */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 z-0 transition-[box-shadow] duration-700"
+        style={{ boxShadow: `inset 0 0 ${status === 'offline' ? 40 : 90}px ${status === 'offline' ? 0 : 6}px ${tone}${status === 'offline' ? '30' : '40'}` }}
+      />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-80 opacity-60 blur-3xl transition-colors duration-700" style={{ background: `radial-gradient(50% 60% at 50% 0%, ${tone}33, transparent 70%)` }} />
+
+      <header className="relative z-10 flex items-center justify-between">
         <a href="/" className="font-display text-lg font-semibold tracking-tight">lastcall</a>
         <span className="font-mono text-[11px] text-soft">{engine.opt.name} · {engine.opt.deviceId}</span>
       </header>
 
+      {/* dynamic-island status pill */}
+      <div className="relative z-10 mt-4 flex justify-center">
+        <motion.div
+          layout
+          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+          className={clsx('notch flex items-center gap-3 rounded-full bg-black font-mono text-[12px] ring-1', status === 'open' ? 'px-5 py-3 ring-sky/40' : 'px-4 py-2.5 ring-white/10')}
+        >
+          <span className="relative h-2.5 w-2.5 rounded-full" style={{ background: tone, boxShadow: `0 0 12px ${tone}` }}>
+            {status === 'open' && <span className="absolute inset-0 animate-ping rounded-full" style={{ background: tone }} />}
+          </span>
+          <span style={{ color: tone }}>{status === 'open' ? 'window open' : status === 'flaky' ? 'link failing' : 'no signal'}</span>
+          <span className="text-soft"><span className="tabular text-paper">{st.queue.length}</span> queued</span>
+          {st.inflight && <span className="hidden text-soft min-[380px]:inline">sending <span className="text-paper">{st.inflight.id}</span></span>}
+        </motion.div>
+      </div>
+
       <motion.div
         layout
-        className={clsx(
-          'mt-5 rounded-2xl border p-5 transition-colors',
-          status === 'open' ? 'border-sky/40 bg-sky/[0.07]' : status === 'flaky' ? 'border-amber/40 bg-amber/[0.07]' : 'border-ember/40 bg-ember/[0.07]',
-        )}
+        className="relative z-10 mt-5 overflow-hidden rounded-3xl border p-6 backdrop-blur transition-colors duration-500"
+        style={{ borderColor: `${tone}55`, background: `linear-gradient(160deg, ${tone}14, rgba(23,27,34,0.7) 60%)` }}
       >
-        <div className="flex items-center gap-3">
-          <span className={clsx('relative h-3 w-3 rounded-full', status === 'open' ? 'bg-sky' : status === 'flaky' ? 'bg-amber' : 'bg-ember')}>
-            {status === 'open' && <span className="absolute inset-0 animate-ping rounded-full bg-sky/60" />}
-          </span>
-          <span className="font-display text-2xl font-medium">
-            {status === 'open' ? 'Link open' : status === 'flaky' ? 'Link failing, retrying' : 'No signal'}
-          </span>
+        <div className="font-mono text-[10px] uppercase tracking-[0.25em]" style={{ color: tone }}>radio</div>
+        <div className="mt-1 font-display text-[2.6rem] font-medium leading-none tracking-[-0.03em]">
+          {status === 'open' ? 'Link open' : status === 'flaky' ? 'Retrying' : 'No signal'}
         </div>
-        <p className="mt-2 text-[13px] leading-relaxed text-soft">
+        <p className="mt-3 text-[13px] leading-relaxed text-soft">
           {status === 'offline'
             ? 'The phone is offline. Messages wait in the queue and keep burning. Turn the network back on and watch what goes first.'
-            : 'Real requests to the city hub. Turn on airplane mode to close the window.'}
+            : status === 'flaky'
+              ? 'Link failing, retrying. Retries never relight a fuse.'
+              : 'Real requests to the city hub. Turn on airplane mode to close the window.'}
         </p>
-        <div className="mt-4 grid grid-cols-3 gap-3 font-mono">
+        <div className="mt-5 grid grid-cols-3 divide-x divide-line/70 border-t border-line/70 pt-4 font-mono">
           <Stat k="queued" v={`${st.queue.length}/${engine.opt.capacity}`} />
-          <Stat k="delivered" v={String(st.sentCount)} />
-          <Stat k="dropped" v={String(st.dropCount)} />
+          <Stat k="delivered" v={String(st.sentCount)} accent="#5CC8FF" />
+          <Stat k="dropped" v={String(st.dropCount)} accent={st.dropCount ? '#FF9F43' : undefined} />
         </div>
       </motion.div>
 
-      <div className="mt-5 grid grid-cols-2 gap-2">
+      <div className="relative z-10 mt-5 grid grid-cols-2 gap-2.5">
         {actions.map((a) => (
-          <button
-            key={a.label}
-            type="button"
-            onClick={a.go}
-            className={clsx('rounded-xl border border-line bg-panel px-4 py-3 text-left transition active:scale-[0.98]', a.p === 7 && 'col-span-2 border-amber/50 bg-amber/10')}
-          >
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full" style={{ background: pc(a.p) }} />
-              <span className={clsx('font-display text-lg font-medium', a.p === 7 && 'text-amber')}>{a.label}</span>
-            </div>
-            <div className="mt-0.5 font-mono text-[10px] text-mute">{a.sub}</div>
-          </button>
+          <ActionButton key={a.label} label={a.label} sub={a.sub} p={a.p} onClick={a.go} />
         ))}
-        <button type="button" onClick={enableSensors} className={clsx('rounded-xl border px-4 py-3 text-left transition', sensors ? 'border-ok/50 bg-ok/10' : 'border-line bg-panel')}>
-          <div className="font-display text-lg font-medium">{sensors ? 'Sensors on' : 'Use sensors'}</div>
+        <button
+          type="button"
+          onClick={enableSensors}
+          className={clsx('tile rounded-2xl border px-4 py-3.5 text-left', sensors ? 'border-ok/50 bg-ok/10' : 'border-line bg-panel/80')}
+        >
+          <div className="flex items-center gap-2 font-display text-lg font-medium">
+            {sensors && <span className="h-2 w-2 animate-pulse rounded-full bg-ok" />}
+            {sensors ? 'Sensors on' : 'Use sensors'}
+          </div>
           <div className="mt-0.5 font-mono text-[10px] text-mute">{sensors ? 'P1 every 2 s · shake = P7 impact' : 'accelerometer telemetry'}</div>
         </button>
       </div>
@@ -170,7 +187,7 @@ export default function Device() {
         {st.drops.length === 0 && <Empty text="Nothing dropped." />}
       </Section>
 
-      <a href="/?mode=hub" className="mt-8 block text-center font-mono text-[11px] text-soft underline underline-offset-4">open the city hub ↗</a>
+      <a href="/?mode=hub" className="btn-ghost relative z-10 mx-auto mt-10 flex w-fit">Open the city hub ↗</a>
     </div>
   );
 }
@@ -184,10 +201,11 @@ function Row({ id, label, p, left, tag, tagClass }: { id: string; label: string;
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.94, filter: 'blur(4px)' }}
       transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-      className="relative mb-1 flex h-10 items-center gap-2.5 overflow-hidden rounded-lg border border-line bg-card px-3"
+      className="relative mb-1.5 flex h-11 items-center gap-2.5 overflow-hidden rounded-xl border border-line bg-card/90 px-3"
     >
-      <div className="absolute inset-y-0 left-0" style={{ width: `${frac * 100}%`, background: `${pc(p)}22` }} />
-      <div className="absolute bottom-0 left-0 h-[2px]" style={{ width: `${frac * 100}%`, background: pc(p) }} />
+      <div className="absolute inset-y-0 left-0 transition-[width] duration-100 ease-linear" style={{ width: `${frac * 100}%`, background: `linear-gradient(90deg, ${pc(p)}10, ${pc(p)}30)` }} />
+      <div className="absolute bottom-0 left-0 h-[2px] transition-[width] duration-100 ease-linear" style={{ width: `${frac * 100}%`, background: pc(p), boxShadow: `0 0 8px ${pc(p)}` }} />
+      {frac > 0 && <div className="ember-dot absolute bottom-[-2px] h-[6px] w-[6px] -translate-x-1/2 rounded-full bg-[#FFE3BF]" style={{ left: `${frac * 100}%` }} />}
       <span className="relative font-mono text-[10px] text-mute">P{p}</span>
       <span className="relative truncate text-[13px] text-paper">{label}</span>
       <span className="relative ml-auto font-mono text-[11px] text-soft tabular">{s1(Math.max(0, left))}s</span>
@@ -199,7 +217,7 @@ function Row({ id, label, p, left, tag, tagClass }: { id: string; label: string;
 
 function Section({ title, right, children }: { title: string; right?: string; children: React.ReactNode }) {
   return (
-    <section className="mt-7">
+    <section className="relative z-10 mt-8">
       <div className="mb-2 flex items-baseline justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-mute">
         <span>{title}</span>
         {right && <span className="normal-case tracking-normal">{right}</span>}
@@ -209,13 +227,45 @@ function Section({ title, right, children }: { title: string; right?: string; ch
   );
 }
 
-function Stat({ k, v }: { k: string; v: string }) {
+function Stat({ k, v, accent }: { k: string; v: string; accent?: string }) {
   return (
-    <div>
+    <div className="px-3 first:pl-0">
       <div className="text-[9px] uppercase tracking-[0.18em] text-mute">{k}</div>
-      <div className="text-xl text-paper tabular">{v}</div>
+      <motion.div key={v} initial={{ y: 6, opacity: 0.4 }} animate={{ y: 0, opacity: 1 }} className="text-2xl tabular" style={{ color: accent ?? '#F2EEE6' }}>{v}</motion.div>
     </div>
   );
 }
 
 const Empty = ({ text }: { text: string }) => <div className="rounded-lg border border-dashed border-line px-3 py-3 text-[12px] text-mute">{text}</div>;
+
+/** Action tile with a ripple burst on tap, so every press feels like it fired. */
+function ActionButton({ label, sub, p, onClick }: { label: string; sub: string; p: number; onClick: () => void }) {
+  const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
+  const sos = p === 7;
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const b = { id: Date.now() + Math.random(), x: e.clientX - r.left, y: e.clientY - r.top };
+        setBursts((xs) => [...xs, b]);
+        setTimeout(() => setBursts((xs) => xs.filter((x) => x.id !== b.id)), 650);
+      }}
+      onClick={onClick}
+      className={clsx(
+        'tile relative overflow-hidden rounded-2xl border px-4 py-3.5 text-left',
+        sos ? 'col-span-2 border-amber/60 bg-gradient-to-br from-amber/25 to-ember/10 py-5 shadow-[0_18px_50px_-20px_rgba(255,159,67,0.7)]' : 'border-line bg-panel/80',
+      )}
+    >
+      {bursts.map((b) => (
+        <span key={b.id} className="ripple" style={{ left: b.x, top: b.y, background: pc(p) }} />
+      ))}
+      <div className="relative flex items-center gap-2">
+        <span className="h-2 w-2 rounded-full" style={{ background: pc(p), boxShadow: `0 0 10px ${pc(p)}` }} />
+        <span className={clsx('font-display font-medium', sos ? 'text-2xl text-amber' : 'text-lg')}>{label}</span>
+        {sos && <span className="ml-auto font-mono text-[10px] text-amber/80">critical · goes first</span>}
+      </div>
+      <div className="relative mt-0.5 font-mono text-[10px] text-mute">{sub}</div>
+    </button>
+  );
+}
