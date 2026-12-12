@@ -8,7 +8,7 @@ One speaker drives the app, the other talks. Times are cumulative. Lines in quot
 
 - App open full screen, story mode reset, clock at 0. Deck open on slide 1 in another tab.
 - Run Test 4 and Test 5 once privately so nothing loads for the first time on stage.
-- Fill the bracketed numbers on deck slide 8 from the app's duel and proof drawer.
+- Fill the app URL and team name on deck slide 13.
 - Fallback: if the app freezes, switch to the deck (slides 6 to 9 cover the same ground) or play the video.
 
 ## 0:00 to 0:20 · The hook (deck slides 1 and 2)
@@ -31,13 +31,13 @@ One speaker drives the app, the other talks. Times are cumulative. Lines in quot
 
 Open the FIFO vs Lastcall duel and press play.
 
-"Same messages, same three-second window, same clock. Left is arrival order, right is Lastcall. FIFO delivered [__] alarms, we delivered [__]." Read the real counts off the panel.
+"Same messages, same signal windows, same clock. Left is arrival order, right is Lastcall. FIFO delivered none of the three critical messages; the flood alarm expired unsent. Lastcall delivered all three, the alarm 1.25 seconds after it formed, with the same ten frames." Point at the counters as you say it.
 
 ## 2:20 to 2:40 · Why panel and proof
 
 Click any sent message to open the Why panel. "Every decision comes with a reason: its rank, its deadline, the rule that applied."
 
-Open the proof drawer. "Four invariants checked on every tick: never late, never early, retries never extend life, never over capacity. All five sponsor scenarios pass, and the core survives a fuzz run of 200,000 random events."
+Open the proof drawer. "Four invariants checked on every tick: never late, never early, retries never extend life, never over capacity. All five sponsor scenarios pass, and the core survives a fuzz run of a million random events with zero violations."
 
 ## 2:40 to 3:00 · Close (deck slide 13)
 

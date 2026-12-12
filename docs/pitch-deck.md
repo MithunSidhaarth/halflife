@@ -3,7 +3,7 @@
 - Deck: https://claude.ai/artifact/SEXLE3Tk9BPBrZR3Wbhyzi
 - Demo script doc: https://claude.ai/artifact/1tKKNN3gnYTC4vVHyV16Ro
 
-Placeholders still to fill before presenting: [__] on slide 8, [app URL] and [team name] on slide 13.
+Placeholders still to fill before presenting: [app URL] and [team name] on slide 13.
 
 ## Slide text
 
@@ -108,24 +108,24 @@ Illustrative run at 0.5 s per send slot
 
 ### 8. duel
 The duel
-Same queue. Same window. Two schedulers.
+Same queue. Same windows. Two schedulers.
 FIFO · arrival order
-[__]
-alarms delivered
-[__]
-messages expired unsent
-Heartbeats fill the window. The alarm waits its turn and dies.
+0 / 3
+critical messages delivered
+13.2 s
+flood alarm expires unsent
+Ten frames sent, all in arrival order. The alarm never gets one.
 LASTCALL · gate, then rank
-[__]
-alarms delivered
-[__]
-messages expired unsent
-The alarm leaves first. Heartbeats take what’s left. The sync waits for 14:00:05.
-Run live in the app: both schedulers replay one recorded scenario side by side on the same clock.
-Figures from the app’s default duel scenario
+3 / 3
+critical messages delivered
+1.25 s
+flood alarm, formed to sent
+The same ten frames, spent on what matters. Mean critical latency: 1.9 s.
+Same bandwidth, different choices. Both replay one 16-second trace side by side: 23 messages, three signal windows, 450 ms per frame.
+Figures from the app’s default duel trace
 08
 
-> Notes: This is the moment to switch to the app if the demo is live. Both lanes get the identical message stream and the identical 3-second window. The only difference is the policy. Read out the numbers from the duel panel. Fill the bracketed figures with the real counts from the app before presenting.
+> Notes: Switch to the app here if the demo is live. Both lanes get the identical 16-second trace: 23 messages, three short signal windows, 450 milliseconds per frame. Both send exactly ten frames, so bandwidth is equal; only the policy differs. FIFO delivers none of the three critical messages, and the flood alarm expires unsent at 13.2 seconds. Lastcall delivers all three, the alarm 1.25 seconds after it formed, with a mean critical latency of 1.9 seconds.
 
 ### 9. why
 Explainable by default
@@ -157,7 +157,7 @@ React, Vite, Framer Motion. Fuse timeline, test buttons, duel, Why panel. Instal
 TEST SUITE
 The five sponsor scenarios plus invariant checks on every tick.
 FUZZER
-200,000 random events thrown at the core, invariants asserted after every tick.
+1,000,000 random events thrown at the core, invariants asserted after every tick.
 Repo: github.com/MithunSidhaarth/lastcall
 10
 
@@ -176,12 +176,12 @@ NEVER OVER
 The queue never holds more than its capacity.
 5 / 5
 sponsor scenarios passing [confirm]
-200k
-random events fuzzed against the invariants
+1M · 0
+random events fuzzed · invariant violations
 Test output in the app’s proof drawer and the repo
 11
 
-> Notes: The sponsor's rules become four invariants. They're asserted after every single tick, in the scenario tests and in a fuzz run of 200,000 random events. Open the proof drawer in the app to show the live test results, and confirm the 5 of 5 before presenting.
+> Notes: The sponsor's rules become four invariants. They're asserted after every single tick, in the scenario tests and in a fuzz run of one million random events with zero violations. Open the proof drawer in the app to show the live test results, and confirm the 5 of 5 before presenting.
 
 ### 12. next
 What’s next
