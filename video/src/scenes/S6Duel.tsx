@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';
 import {C, F} from '../theme';
-import {Backdrop, Cross, Eyebrow, Tick, Words, clamp, tween} from '../kit';
+import {Backdrop, Cross, Eyebrow, Tick, Words, clamp, tween, useF, CaptionLayer} from '../kit';
 import {BRAND, STORY} from '../config';
 import {telemetryLabel} from './S2Queue';
 
@@ -22,7 +22,7 @@ const P0 = 40;
 const P1 = 280;
 
 const Lane: React.FC<{name: string; blocks: Blk[]; y: number; win: boolean; accent: string}> = ({name, blocks, y, win, accent}) => {
-  const f = useCurrentFrame();
+  const f = useF();
   const ms = interpolate(f, [P0, P1], [0, 3000], clamp);
   const x0 = 470;
   const W = 1100;
@@ -93,7 +93,7 @@ const Lane: React.FC<{name: string; blocks: Blk[]; y: number; win: boolean; acce
 
 // 64–78 s. Same trace, same window, two schedulers.
 export const S6Duel: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const ms = interpolate(f, [P0, P1], [0, 3000], clamp);
   return (
     <Backdrop>
@@ -115,12 +115,12 @@ export const S6Duel: React.FC = () => {
         <span style={{position: 'absolute', left: 0, whiteSpace: 'nowrap'}}>↑ alarm out first, {STORY.alarmAfterFormingS} s after it formed</span>
         <span style={{position: 'absolute', left: 900, whiteSpace: 'nowrap'}}>↑ won't start a frame it can't finish</span>
       </div>
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 120}}>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 120}}>
         <Words text="Same sensor. Same three seconds." at={P1 + 8} until={386} size={56} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 120}}>
+      </CaptionLayer>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 120}}>
         <Words text="The alarm gets out." at={392} size={60} weight={600} highlight={{alarm: C.amber}} />
-      </AbsoluteFill>
+      </CaptionLayer>
     </Backdrop>
   );
 };

@@ -1,11 +1,11 @@
 import React from 'react';
 import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';
 import {C, F} from '../theme';
-import {Backdrop, Bars, Eyebrow, Words, clamp, rnd, tween} from '../kit';
+import {Backdrop, Bars, Eyebrow, Words, clamp, rnd, tween, useF, CaptionLayer} from '../kit';
 
 // 0–10 s. A river at night. A sensor on a bridge. The signal flickers, then opens for 3 s.
 export const S1Cold: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const W = 1920;
   const deckY = 560;
 
@@ -97,15 +97,15 @@ export const S1Cold: React.FC = () => {
       </div>
 
       {/* captions */}
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 130}}>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 130}}>
         <Words text="A flood sensor on a river bridge." at={24} until={140} size={60} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 130}}>
+      </CaptionLayer>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 130}}>
         <Words text="It gets 3 seconds of signal." at={150} until={226} size={60} highlight={{'3': C.blue, seconds: C.blue}} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 130}}>
+      </CaptionLayer>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 130}}>
         <Words text="What does it send first?" at={232} size={72} weight={600} />
-      </AbsoluteFill>
+      </CaptionLayer>
     </Backdrop>
   );
 };

@@ -1,14 +1,14 @@
 import React from 'react';
 import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';
 import {C, F} from '../theme';
-import {Backdrop, Eyebrow, Tick, Words, clamp, easeInOut, tween} from '../kit';
+import {Backdrop, Eyebrow, Tick, Words, clamp, easeInOut, tween, useF, CaptionLayer} from '../kit';
 import {PROOF} from '../config';
 
 const INV = ['never early', 'never past deadline', 'never over capacity', 'never out of order'];
 
 // 78–87 s. Proof, not claims.
 export const S7Proof: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const n = Math.round(interpolate(f, [16, 120], [0, PROOF.fuzzEvents], {...clamp, easing: easeInOut}));
   const done = f >= 120;
   return (
@@ -55,9 +55,9 @@ export const S7Proof: React.FC = () => {
         })}
       </div>
 
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 110}}>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 110}}>
         <Words text="Simple to state. Hard to get exactly right." at={168} size={52} highlight={{exactly: C.blue, right: C.blue}} />
-      </AbsoluteFill>
+      </CaptionLayer>
     </Backdrop>
   );
 };

@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';
 import {C, F} from '../theme';
-import {Backdrop, Bars, Capsule, Eyebrow, Words, clamp, ease, rnd, tween} from '../kit';
+import {Backdrop, Bars, Capsule, Eyebrow, Words, clamp, ease, rnd, tween, useF, CaptionLayer} from '../kit';
 import {ALARM_IDX, FW_IDX, telemetryLabel} from './S2Queue';
 import {STORY} from '../config';
 
@@ -11,7 +11,7 @@ const STEP = 17;
 
 // 20–34 s. FIFO burns the window on stale readings; the alarm expires unsent.
 export const S3Fifo: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const raw = Math.max(0, (Math.min(f, WIN_B) - WIN_A) / STEP);
   const k = Math.floor(raw);
   const p = k + ease(Math.min(1, (raw - k) * 2.2));
@@ -151,15 +151,15 @@ export const S3Fifo: React.FC = () => {
         </div>
       </AbsoluteFill>
 
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 120}}>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 120}}>
         <Words text="A plain queue sends in arrival order." at={44} until={140} size={54} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 120}}>
+      </CaptionLayer>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 120}}>
         <Words text="The whole window goes to stale readings." at={148} until={262} size={54} highlight={{stale: C.soft}} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 150}}>
+      </CaptionLayer>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 150}}>
         <Words text="The alarm dies in the queue." at={300} size={64} weight={600} highlight={{alarm: C.amber, dies: C.amber}} />
-      </AbsoluteFill>
+      </CaptionLayer>
     </Backdrop>
   );
 };

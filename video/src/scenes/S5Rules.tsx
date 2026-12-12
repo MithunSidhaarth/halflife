@@ -1,16 +1,16 @@
-import React from 'react';
+import React, {useContext} from 'react';
 import {AbsoluteFill, Sequence, interpolate, useCurrentFrame} from 'remotion';
 import {C, F} from '../theme';
-import {Backdrop, Capsule, Cross, Eyebrow, Lock, Scene, Words, clamp, easeInOut, rnd, tween} from '../kit';
+import {Backdrop, Capsule, Cross, Eyebrow, Lock, Scene, Words, clamp, easeInOut, rnd, tween, useF, CaptionLayer, TimeCtx} from '../kit';
 
 export const RULE_DUR = 180;
 
 const Side: React.FC<{n: number; title: string; body: string; spec: string}> = ({n, title, body, spec}) => {
-  const f = useCurrentFrame();
+  const f = useF();
   return (
     <div style={{position: 'absolute', left: 150, top: 360, width: 600}}>
       <Eyebrow at={2}>
-        Rule {String(n).padStart(2, '0')} / 04
+        {useContext(TimeCtx).short ? 'Rule' : `Rule ${String(n).padStart(2, '0')} / 04`}
       </Eyebrow>
       <div style={{marginTop: 22}}>
         <Words text={title} at={6} size={72} weight={600} align="left" />
@@ -40,7 +40,7 @@ const Side: React.FC<{n: number; title: string; body: string; spec: string}> = (
 
 /* ---------------- 01 FUSE ---------------- */
 const Fuse: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const x0 = 880;
   const pps = 64; // px per second
   const now = interpolate(f, [24, 160], [0, 10.6], clamp);
@@ -120,7 +120,7 @@ const fmt = (ms: number) => {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${sec.toFixed(3).padStart(6, '0')}`;
 };
 const LockRule: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const ms = interpolate(f, [20, 116], [0, 3000], clamp);
   const at2 = f >= 116;
   const open = tween(f, 116, 130);
@@ -175,7 +175,7 @@ const ORDERS = [
 const STEPS = [30, 74, 118];
 const KEYS = ['priority ↓', 'deadline ↑', 'id ↑'];
 const Rank: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const rowH = 82;
   const top = 380;
   const left = 880;
@@ -257,7 +257,7 @@ const SLOTS = [
   {p: 0, dl: 1.2}, // evicted: lowest priority, nearest deadline
 ];
 const Capacity: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const left = 880;
   const top = 420;
   const sw = 110;
@@ -337,16 +337,32 @@ const Capacity: React.FC = () => {
 };
 
 // 40–64 s
-export const S5Rules: React.FC = () => (
-  <Backdrop>
-    {[Fuse, LockRule, Rank, Capacity].map((R, i) => (
-      <Sequence key={i} from={i * RULE_DUR} durationInFrames={RULE_DUR}>
+const RULES = [Fuse, LockRule, Rank, Capacity];
+export const S5Rules: React.FC = () => {
+  const F_ = useF();
+  const ctx = useContext(TimeCtx);
+  const idx = Math.min(RULES.length - 1, Math.max(0, Math.floor(F_ / RULE_DUR)));
+  const R = RULES[idx];
+  return (
+    <Backdrop>
+      <TimeCtx.Provider key={idx} value={{...ctx, offset: ctx.offset - idx * RULE_DUR}}>
         <Scene dur={RULE_DUR} inF={10} outF={10}>
           <AbsoluteFill>
             <R />
           </AbsoluteFill>
         </Scene>
-      </Sequence>
-    ))}
+      </TimeCtx.Provider>
+    </Backdrop>
+  );
+};
+
+// standalone rule scenes for the short cut
+const solo = (R: React.FC): React.FC => () => (
+  <Backdrop>
+    <R />
   </Backdrop>
 );
+export const RuleFuse = solo(Fuse);
+export const RuleLock = solo(LockRule);
+export const RuleRank = solo(Rank);
+export const RuleCap = solo(Capacity);

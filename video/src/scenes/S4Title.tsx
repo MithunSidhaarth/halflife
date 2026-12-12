@@ -1,11 +1,11 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {C, F} from '../theme';
-import {Backdrop, Eyebrow, Words, easeInOut, tween} from '../kit';
+import {Backdrop, Eyebrow, Words, easeInOut, tween, useF, CaptionLayer} from '../kit';
 import {BRAND} from '../config';
 
 export const Wordmark: React.FC<{at: number; size?: number}> = ({at, size = 200}) => {
-  const f = useCurrentFrame();
+  const f = useF();
   const letters = BRAND.name.split('');
   return (
     <div style={{display: 'flex', fontFamily: F.head, fontWeight: 600, fontSize: size, letterSpacing: '-0.045em', color: C.paper, lineHeight: 1}}>
@@ -22,7 +22,7 @@ export const Wordmark: React.FC<{at: number; size?: number}> = ({at, size = 200}
 };
 
 export const FuseLine: React.FC<{at: number; dur?: number; width: number}> = ({at, dur = 40, width}) => {
-  const f = useCurrentFrame();
+  const f = useF();
   const t = tween(f, at, at + dur, 0, 1, easeInOut);
   const fl = 0.7 + 0.3 * Math.sin(f * 1.9);
   return (

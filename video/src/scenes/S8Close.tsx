@@ -1,13 +1,13 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {C} from '../theme';
-import {Backdrop, Eyebrow, Words, tween} from '../kit';
+import {Backdrop, Eyebrow, Words, tween, useF, CaptionLayer} from '../kit';
 import {BRAND} from '../config';
 import {FuseLine, Wordmark} from './S4Title';
 
 // 87–94 s
 export const S8Close: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   return (
     <Backdrop>
       <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', flexDirection: 'column', gap: 30}}>

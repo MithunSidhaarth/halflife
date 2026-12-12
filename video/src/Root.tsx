@@ -10,6 +10,7 @@ import {S5Rules, RULE_DUR} from './scenes/S5Rules';
 import {S6Duel} from './scenes/S6Duel';
 import {S7Proof} from './scenes/S7Proof';
 import {S8Close} from './scenes/S8Close';
+import {Short, SHORT_FRAMES} from './Short';
 
 export const SCENES: [React.FC, number][] = [
   [S1Cold, 300],
@@ -43,5 +44,8 @@ const Explainer: React.FC = () => {
 };
 
 export const Root: React.FC = () => (
-  <Composition id="Explainer" component={Explainer} durationInFrames={TOTAL} fps={30} width={1920} height={1080} />
+  <>
+    <Composition id="Explainer" component={Explainer} durationInFrames={TOTAL} fps={30} width={1920} height={1080} />
+    <Composition id="Short30" component={Short} durationInFrames={SHORT_FRAMES} fps={30} width={1920} height={1080} />
+  </>
 );

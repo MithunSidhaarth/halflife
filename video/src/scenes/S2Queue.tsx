@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {C, F} from '../theme';
-import {Backdrop, Capsule, Eyebrow, Lock, Words, rnd, tween} from '../kit';
+import {Backdrop, Capsule, Eyebrow, Lock, Words, rnd, tween, useF, CaptionLayer} from '../kit';
 import {STORY} from '../config';
 
 const KINDS = [
@@ -28,7 +28,7 @@ export const FW_IDX = STORY.queueSize - 1;
 
 // 10–20 s. The queue: 40 readings, one alarm, one scheduled broadcast.
 export const S2Queue: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useF();
   const cols = 7;
   const cw = 222;
   const ch = 58;
@@ -117,15 +117,15 @@ export const S2Queue: React.FC = () => {
         );
       })}
 
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 120}}>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 120}}>
         <Words text="42 messages are waiting to go out." at={30} until={116} size={56} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 120}}>
+      </CaptionLayer>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 120}}>
         <Words text="One of them is a flood alarm." at={124} until={204} size={56} highlight={{flood: C.amber, alarm: C.amber}} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 120}}>
+      </CaptionLayer>
+      <CaptionLayer style={{justifyContent: 'flex-end', paddingBottom: 120}}>
         <Words text="It is 37th in line." at={212} size={56} highlight={{'37th': C.amber}} />
-      </AbsoluteFill>
+      </CaptionLayer>
     </Backdrop>
   );
 };

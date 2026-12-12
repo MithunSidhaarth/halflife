@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {createContext, useContext} from 'react';
 import {
   AbsoluteFill,
   Easing,
@@ -18,6 +18,19 @@ export const easeInOut = Easing.bezier(0.65, 0, 0.35, 1);
 export const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 export const tween = (f: number, a: number, b: number, from = 0, to = 1, e = ease) =>
   interpolate(f, [a, b], [from, to], {...clamp, easing: e});
+
+/* ---------- time remap (for the short cut) ---------- */
+export const TimeCtx = createContext({rate: 1, offset: 0, short: false});
+export const useF = () => {
+  const f = useCurrentFrame();
+  const c = useContext(TimeCtx);
+  return c.offset + f * c.rate;
+};
+export const CaptionLayer: React.FC<{style?: React.CSSProperties; children: React.ReactNode}> = ({style, children}) => {
+  const c = useContext(TimeCtx);
+  if (c.short) return null;
+  return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
+};
 
 /* ---------- fonts ---------- */
 const handle = typeof window !== 'undefined' ? delayRender('fonts') : 0;
@@ -44,7 +57,7 @@ if (typeof window !== 'undefined') {
 
 /* ---------- backdrop: ink, faint grid, vignette, grain ---------- */
 export const Backdrop: React.FC<{grid?: boolean; children?: React.ReactNode}> = ({grid = true, children}) => {
-  const frame = useCurrentFrame();
+  const frame = useF();
   return (
     <AbsoluteFill style={{background: C.ink, overflow: 'hidden'}}>
       {grid && (
@@ -64,7 +77,7 @@ export const Backdrop: React.FC<{grid?: boolean; children?: React.ReactNode}> = 
           pointerEvents: 'none',
         }}
       />
-      <Grain seed={frame % 6} />
+      <Grain seed={Math.floor(frame) % 6} />
     </AbsoluteFill>
   );
 };
@@ -87,7 +100,7 @@ export const Scene: React.FC<{dur: number; children: React.ReactNode; inF?: numb
   inF = 12,
   outF = 12,
 }) => {
-  const f = useCurrentFrame();
+  const f = useF();
   const o = Math.min(tween(f, 0, inF), 1 - tween(f, dur - outF, dur, 0, 1, easeInOut));
   const blur = (1 - o) * 10;
   const sc = interpolate(f, [0, dur], [1.0, 1.025]);
@@ -112,7 +125,7 @@ export const Words: React.FC<{
   highlight?: Record<string, string>;
   style?: React.CSSProperties;
 }> = ({text, at, until, size = 64, weight = 500, color = C.paper, font = F.head, stagger = 2.5, align = 'center', highlight = {}, style}) => {
-  const f = useCurrentFrame();
+  const f = useF();
   const words = text.split(' ');
   const out = until ? tween(f, until - 10, until, 0, 1, easeInOut) : 0;
   return (
@@ -164,7 +177,7 @@ export const Eyebrow: React.FC<{children: React.ReactNode; color?: string; at?: 
   at = 0,
   style,
 }) => {
-  const f = useCurrentFrame();
+  const f = useF();
   const t = tween(f, at, at + 16);
   return (
     <div
@@ -196,7 +209,7 @@ export const Capsule: React.FC<{
   glow?: number;
   style?: React.CSSProperties;
 }> = ({w, h = 64, life, label, sub, tone = 'grey', dead, glow = 0, style}) => {
-  const frame = useCurrentFrame();
+  const frame = useF();
   const col = tone === 'amber' ? C.amber : tone === 'blue' ? C.blue : C.soft;
   const fillCol = tone === 'grey' ? '#2C333E' : col;
   const L = Math.max(0, Math.min(1, life));
