@@ -14,26 +14,26 @@ import {S7Proof} from './scenes/S7Proof';
 import {S8Close} from './scenes/S8Close';
 
 export const SHORT_FRAMES = 900;
-export const HAS_VO = false; // flip once public/vo.mp3 is downloaded
+export const HAS_VO = true;
 
 // [component, frames on screen, source start frame, playback rate]
 const CUTS: [React.FC, number, number, number][] = [
-  [S1Cold, 117, 0, 2.0],
-  [S2Queue, 93, 110, 2.0],
-  [S3Fifo, 123, 30, 3.0],
-  [S4Title, 84, 0, 1.4],
-  [RuleRank, 44, 20, 3.2],
-  [RuleLock, 76, 10, 2.0],
-  [RuleCap, 51, 20, 3.0],
-  [S6Duel, 90, 30, 3.0],
-  [S7Proof, 108, 0, 1.6],
-  [S8Close, 114, 28, 1.6],
+  [S1Cold, 118, 0, 2.0],
+  [S2Queue, 84, 110, 2.2],
+  [S3Fifo, 123, 62, 3.0],
+  [S4Title, 82, 0, 1.4],
+  [RuleRank, 41, 20, 3.4],
+  [RuleLock, 73, 10, 2.1],
+  [RuleCap, 49, 20, 3.1],
+  [S6Duel, 81, 30, 3.3],
+  [S7Proof, 109, 0, 1.6],
+  [S8Close, 140, 28, 1.3],
 ];
 
 const Subtitles: React.FC = () => {
   const f = useCurrentFrame();
   const t = f / 30 - VO_OFFSET;
-  if (f >= 786) return null; // the end card carries the last line
+  if (f >= 760) return null; // the end card carries the last line
   let li = 0;
   VO_LINES.forEach((s, i) => {
     if (t >= VO_WORDS[s][1] - 0.05) li = i;

@@ -82,6 +82,7 @@ A device's link state is `navigator.onLine` plus whether its last request succee
 
 ## Explainer video and pitch
 
+- **30-second cut with voiceover**: [video/explainer-30s.mp4](video/explainer-30s.mp4)
 - **Explainer video** (95 s, 1080p): [video/explainer.mp4](video/explainer.mp4). It's built in [Remotion](https://www.remotion.dev/) from the source in `video/`.
 - **Pitch deck** (13 slides, with speaker notes): [docs/pitch-deck.md](docs/pitch-deck.md) · [live deck](https://claude.ai/artifact/SEXLE3Tk9BPBrZR3Wbhyzi)
 - **3-minute demo script** and likely judge questions: [docs/demo-script.md](docs/demo-script.md)
