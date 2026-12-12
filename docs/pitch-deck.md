@@ -3,7 +3,7 @@
 - Deck: https://claude.ai/artifact/SEXLE3Tk9BPBrZR3Wbhyzi
 - Demo script doc: https://claude.ai/artifact/1tKKNN3gnYTC4vVHyV16Ro
 
-Placeholders still to fill before presenting: [app URL] and [team name] on slide 14.
+Placeholders still to fill before presenting: [team name] on slide 14.
 
 ## Slide text
 
@@ -226,7 +226,7 @@ Roadmap
 ### 14. close
 Lastcall
 Nothing important dies in the queue.
-Live demo: [app URL]
+Live demo: lastcall-a9c.pages.dev
 Code: github.com/MithunSidhaarth/lastcall
 Team: [team name]
 

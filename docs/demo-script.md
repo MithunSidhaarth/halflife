@@ -6,10 +6,10 @@ Two people: the **driver** runs the hub and deck on the big screen, the **speake
 
 ## Before you go on
 
-- Big screen: the city hub at `[app URL]/?mode=hub`, deck in another tab on slide 1.
-- Two phones on `[app URL]/?mode=device`, charged, screen lock off, with mobile data or Wi-Fi on. One is for the judge, one is yours as a backup.
+- Big screen: the city hub at `https://lastcall-a9c.pages.dev/?mode=hub`, deck in another tab on slide 1.
+- Two phones on `https://lastcall-a9c.pages.dev/?mode=device`, charged, screen lock off, with mobile data or Wi-Fi on. One is for the judge, one is yours as a backup.
 - Do one full airplane-mode cycle on each phone privately so the first send on stage isn't the first send ever.
-- Fill the app URL and team name on deck slide 14.
+- Fill the team name on deck slide 14.
 - Fallback if the venue network dies: click **+5 virtual devices** on the hub, then switch to the in-app duel and the five sponsor test buttons (deck slides 6 to 8 cover the same ground).
 
 ## 0:00 to 0:20 · The hook (deck slides 1 and 2)
