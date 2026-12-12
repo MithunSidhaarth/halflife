@@ -2,11 +2,13 @@ import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 
-// ?mode=device → the live phone app, ?mode=hub → the city fleet dashboard, otherwise the explainer.
+// ?mode=device → the live phone app, ?mode=hub → the city fleet dashboard.
+// /lastcall (or ?v=lastcall, ?view=…) → the Lastcall explainer; otherwise the HALF-LIFE home.
 // ?hl=hub / ?hl=node → HALF-LIFE. ?hl=arena (big screen) / ?hl=attack (phone) → attack arena.
 const q = new URLSearchParams(window.location.search);
 const mode = q.get('mode');
 const hl = q.get('hl');
+const lastcall = window.location.pathname.replace(/\/+$/, '') === '/lastcall' || q.get('v') === 'lastcall' || q.has('view');
 const Page = lazy(() =>
   hl === 'arena'
     ? import('./arena/Arena')
@@ -22,7 +24,9 @@ const Page = lazy(() =>
         ? import('./live/Device')
         : mode === 'hub'
           ? import('./live/Hub')
-          : import('./App'),
+          : lastcall
+            ? import('./App')
+            : import('./home/Home'),
 );
 
 createRoot(document.getElementById('root')!).render(

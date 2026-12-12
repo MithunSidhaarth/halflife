@@ -481,7 +481,7 @@ function Labels({ hub, world, selected }: { hub: Hub; world: World; selected: nu
                   n.status === 'online' ? 'border-sky/40 bg-ink/70 text-paper' : 'border-ember/50 bg-ink/70 text-ember'
                 }`}
               >
-                {n.virtual ? '' : '📱 '}
+                {n.virtual ? '' : <span className="text-sky">◉ PHONE · </span>}
                 {n.name}
                 {n.status !== 'online' ? ` · ${n.status.toUpperCase()}` : ''}
                 {ack != null && a && Date.now() < a.deadline ? <span className="text-amber"> · {ack} ms</span> : null}
