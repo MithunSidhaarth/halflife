@@ -24,10 +24,10 @@ export function QueuePanel({ result, t, selected, onSelect }: { result: SimResul
       </div>
 
       <div className="flex flex-col gap-1">
-        {f.inflight && (
-          <Slot id={f.inflight.id} result={result} t={t} tag="ON AIR" tagClass="text-ink bg-sky" selected={selected} onSelect={onSelect} />
-        )}
         <AnimatePresence initial={false} mode="popLayout">
+          {f.inflight && (
+            <Slot key={f.inflight.id} id={f.inflight.id} result={result} t={t} tag="ON AIR" tagClass="text-ink bg-sky" selected={selected} onSelect={onSelect} />
+          )}
           {eligible.map((m, i) => (
             <Slot key={m.id} id={m.id} result={result} t={t} tag={i === 0 && !f.inflight && f.linkUp ? 'NEXT' : `#${i + 1}`} tagClass={i === 0 ? 'text-ink bg-paper' : 'text-soft bg-line'} selected={selected} onSelect={onSelect} />
           ))}

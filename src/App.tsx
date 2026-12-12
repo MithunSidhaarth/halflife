@@ -20,7 +20,7 @@ const AUTOPLAY = params.get('play') !== '0';
 
 export default function App() {
   const [view, setView] = useState<View>(() => params.get('view') ?? 'priority');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => (params.get('view') === 'duel' ? 'F-99' : null));
   const sc = scenarios.find((s) => s.key === view);
 
   const run = useMemo(() => (sc ? simulate(sc.build()) : null), [sc]);
@@ -28,9 +28,13 @@ export default function App() {
   const checks = useMemo(() => (sc && run ? sc.verify(run) : []), [sc, run]);
   const duration = view === 'duel' ? duelRun.lastcall.spec.durationMs : run?.spec.durationMs ?? 0;
 
-  const { t, playing, setPlaying, seek, speed, setSpeed } = usePlayback(duration, view);
+  const { t, playing, setPlaying, seek, speed, setSpeed } = usePlayback(duration);
 
-  useEffect(() => setSelected(view === 'duel' ? 'F-99' : null), [view]);
+  const go = (v: View) => {
+    setView(v);
+    setSelected(v === 'duel' ? 'F-99' : null);
+    seek(0, true);
+  };
 
   // keyboard: space play/pause, R restart, 1-5 tests, D duel
   useEffect(() => {
@@ -39,13 +43,13 @@ export default function App() {
       if (e.key === ' ') { e.preventDefault(); setPlaying((p) => !p); }
       if (e.key === 'r') seek(0, true);
       const n = Number(e.key);
-      if (n >= 1 && n <= 5) setView(scenarios[n - 1].key);
-      if (e.key === 'd') setView('duel');
-      if (e.key === 'p') setView('proof');
+      if (n >= 1 && n <= 5) go(scenarios[n - 1].key);
+      if (e.key === 'd') go('duel');
+      if (e.key === 'p') go('proof');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [seek, setPlaying]);
+  });
 
   return (
     <div className="mx-auto max-w-[1480px] px-5 pb-24 md:px-10">
@@ -82,11 +86,11 @@ export default function App() {
       <div className="sticky top-0 z-20 -mx-5 border-y border-line bg-ink/85 px-5 backdrop-blur md:-mx-10 md:px-10">
         <div className="flex gap-1 overflow-x-auto py-2">
           {scenarios.map((s) => (
-            <Tab key={s.key} active={view === s.key} onClick={() => setView(s.key)} n={s.n} label={s.title} />
+            <Tab key={s.key} active={view === s.key} onClick={() => go(s.key)} n={s.n} label={s.title} />
           ))}
           <span className="mx-2 w-px self-stretch bg-line" />
-          <Tab active={view === 'duel'} onClick={() => setView('duel')} n="VS" label="FIFO vs Lastcall" accent />
-          <Tab active={view === 'proof'} onClick={() => setView('proof')} n="∀" label="Proof" />
+          <Tab active={view === 'duel'} onClick={() => go('duel')} n="VS" label="FIFO vs Lastcall" accent />
+          <Tab active={view === 'proof'} onClick={() => go('proof')} n="∀" label="Proof" />
         </div>
       </div>
 
@@ -168,18 +172,11 @@ export default function App() {
 
 /* ---------------- playback ---------------- */
 
-function usePlayback(duration: number, resetKey: string) {
+function usePlayback(duration: number) {
   const [t, setT] = useState(START_T);
   const [playing, setPlaying] = useState(AUTOPLAY);
-  const first = useRef(true);
   const [speed, setSpeed] = useState(1);
   const last = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    setT(0);
-    setPlaying(true);
-  }, [resetKey]);
 
   useEffect(() => {
     if (!playing) return;
