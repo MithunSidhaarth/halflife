@@ -4,7 +4,9 @@
 
 Track 1 · PS2 *The Short Window* · Smart Message Queue Scheduler
 
-**Live:** [lastcall-a9c.pages.dev](https://lastcall-a9c.pages.dev) · [city hub](https://lastcall-a9c.pages.dev/?mode=hub) · [open on a phone](https://lastcall-a9c.pages.dev/?mode=device)
+> This repo also holds **HALF-LIFE** (the site's home page at [lastcall-a9c.pages.dev](https://lastcall-a9c.pages.dev)): time-windowed keys for city commands, the EMBER cipher and an attack arena. See [src/halflife/README.md](src/halflife/README.md) and [docs/halflife-pitch-deck.md](docs/halflife-pitch-deck.md).
+
+**Live:** [lastcall-a9c.pages.dev/lastcall](https://lastcall-a9c.pages.dev/lastcall) · [city hub](https://lastcall-a9c.pages.dev/?mode=hub) · [open on a phone](https://lastcall-a9c.pages.dev/?mode=device)
 
 ![Lastcall: the five sponsor tests run live in the browser](docs/media/hero.jpg)
 
@@ -116,7 +118,7 @@ npx vitest run     # 12 tests: 5 sponsor scenarios, rules, duel, 200k-event fuzz
 npm run build
 ```
 
-Deep links for recording: `?view=duel&t=8000&play=0`. The views are `priority`, `broadcast`, `expiry`, `eligibility`, `capacity`, `duel` and `proof`.
+Lastcall lives at `/lastcall` (the root is the HALF-LIFE home). Deep links for recording: `/lastcall?view=duel&t=8000&play=0`. The views are `priority`, `broadcast`, `expiry`, `eligibility`, `capacity`, `duel` and `proof`.
 
 Keys: space to play or pause, `r` to restart, `1` to `5` for the tests, `d` for the duel, `p` for the proof.
 
