@@ -1,5 +1,5 @@
 import { motion, useMotionValue, useSpring } from 'framer-motion';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 const fine = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 
