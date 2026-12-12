@@ -31,6 +31,10 @@ export interface Alert {
   v0: boolean;
   hop: number;
   replayed?: boolean;
+  /** Zone-scoped alert: seats that must act. Undefined = whole city. */
+  zone?: number[];
+  /** False when this light is outside the alert's zone (it ACKs but stays calm). */
+  inZone: boolean;
 }
 
 export interface SecEvent {
@@ -430,7 +434,7 @@ export class HLNode extends Observable {
       this.ack(f, d.msgId);
       this.counts.processed++;
       if (d.kind === K.PING) this.say(`pong: ${d.text}`, 6, K.PONG);
-      if (d.kind === K.REPAIR || d.kind === K.ALERT) this.show(d.msgId, d.text, f, formed, local, 'repair', wire, false);
+      if (d.kind === K.REPAIR || d.kind === K.ALERT || d.kind === K.ZALERT) this.show(d.msgId, d.text, f, formed, local, 'repair', wire, false, d.zone);
       else this.lastUnicast = { text: d.text, at: local, seq: f.seq };
       this.changed();
       return;
@@ -447,7 +451,7 @@ export class HLNode extends Observable {
       const d = readData(pt);
       // v0 has no window, no expiry, no tag: everything is "valid".
       this.counts.processed++;
-      this.show(d.msgId, d.text, f, formed, local, 'broadcast', wire, true);
+      this.show(d.msgId, d.text, f, formed, local, 'broadcast', wire, true, d.zone);
       return;
     }
 
@@ -518,13 +522,13 @@ export class HLNode extends Observable {
     const d = readData(pt);
     this.ack(f, d.msgId);
     this.counts.processed++;
-    this.show(d.msgId, d.text, f, formed, local, 'broadcast', wire, false);
+    this.show(d.msgId, d.text, f, formed, local, 'broadcast', wire, false, d.zone);
   }
 
   private preview(f: Frame, formed: number, local: number, r: number) {
     this.alerts.unshift({
       msgId: -f.seq, text: '', prio: f.prio, formedAt: formed, deadline: formed + LIFETIME_MS, receivedAt: local, openedAt: null,
-      releaseAt: this.hub!.t0 + r * 1000, state: 'sealed', cipherHex: hex(f.payload), via: 'broadcast', v0: false, hop: this.hop,
+      releaseAt: this.hub!.t0 + r * 1000, state: 'sealed', cipherHex: hex(f.payload), via: 'broadcast', v0: false, hop: this.hop, inZone: true,
     });
     this.trim();
     this.changed();
@@ -535,7 +539,7 @@ export class HLNode extends Observable {
     if (i >= 0) this.alerts.splice(i, 1);
   }
 
-  private show(msgId: number, text: string, f: Frame, formed: number, local: number, via: Alert['via'], _wire: Uint8Array, v0: boolean) {
+  private show(msgId: number, text: string, f: Frame, formed: number, local: number, via: Alert['via'], _wire: Uint8Array, v0: boolean, zone?: number[]) {
     const sealedIdx = this.alerts.findIndex((a) => a.msgId === -f.seq);
     const replayed = this.seenMsg.has(msgId);
     if (!v0 && replayed) return; // app-level dedup of repair copies
@@ -543,6 +547,7 @@ export class HLNode extends Observable {
     const a: Alert = {
       msgId, text, prio: f.prio, formedAt: formed, deadline: formed + LIFETIME_MS, receivedAt: local, openedAt: local,
       releaseAt: this.hub!.t0 + (f.epoch + f.rel) * 1000, state: 'open', cipherHex: hex(f.payload), via, v0, hop: this.hop, replayed: v0 && replayed,
+      zone, inZone: !zone || zone.includes(this.seat),
     };
     if (sealedIdx >= 0) this.alerts.splice(sealedIdx, 1, a);
     else this.alerts.unshift(a);

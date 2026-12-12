@@ -14,7 +14,7 @@ import type { Bus } from '../net/bus';
 import {
   ACK_TIMEOUT_MS, HB_MS, K, LIFETIME_MS, NODE_TIMEOUT_MS, Observable, S, S_NAME, T, TX_SLOT_MS,
   asRetransmit, dataPt, deriveKdev, ecdhPair, epochOf, epochStart, fingerprint, hex4, openFrame, parse, rawPub,
-  readData, sealFrame, wireOf, type Head,
+  readData, sealFrame, wireOf, zonePt, type Head,
 } from './proto';
 
 export type Mode = 'v0' | 'v2';
@@ -74,6 +74,7 @@ export interface AlertRec {
   acks: Map<number, number>; // node -> ms after release
   target: number; // nodes expected (online + routed) at release
   repairs: number;
+  zone?: number[]; // seats that must act; undefined = whole city
 }
 
 export interface Heal {
@@ -388,7 +389,7 @@ export class Hub extends Observable {
   // ------------------------------------------------------------------ public API (composer, judge console)
 
   /** Broadcast an alert to the city. `delayS` > 0 makes it a scheduled broadcast. */
-  alert(text: string, prio: number, delayS = 0) {
+  alert(text: string, prio: number, delayS = 0, zone?: number[]) {
     const now = this.now();
     const msgId = this.msgId++;
     const id = `A${msgId}`;
@@ -401,7 +402,7 @@ export class Hub extends Observable {
     if (!res.ok) return null;
     const rec: AlertRec = {
       msgId, text, prio, formedAt: now, deadline: now + LIFETIME_MS, scheduledAt, releaseEpoch: 0, seq: 0, mode: this.mode,
-      acks: new Map(), target: 0, repairs: 0,
+      acks: new Map(), target: 0, repairs: 0, zone: zone?.length ? zone.slice(0, 255) : undefined,
     };
     this.alerts.set(msgId, rec);
     // Scheduled + v2: pre-position the sealed frame now. Nodes hold it and cannot open it until R[release] is disclosed.
@@ -510,7 +511,7 @@ export class Hub extends Observable {
     const fe = this.epochAt(rec.formedAt);
     const hh: Head = { ...h, epoch: fe, ms: rec.formedAt - epochStart(fe, this.t0) };
     void formEpoch;
-    const pt = dataPt(K.ALERT, rec.msgId, rec.text);
+    const pt = rec.zone ? zonePt(rec.msgId, rec.zone, rec.text) : dataPt(K.ALERT, rec.msgId, rec.text);
     if (rec.mode === 'v0') {
       return { ...hh, flags: hh.flags & ~F_V2, rel: 0, payload: v0Xor(this.gk0, hh.seq, pt), tag: new Uint8Array(8) };
     }
@@ -575,7 +576,7 @@ export class Hub extends Observable {
         if (n.status !== 'online' || n.hop === 255 || !n.kdev || rec.acks.has(n.id)) continue;
         const h = this.head(T.DATA, n.id, now, 0, rec.prio);
         const fe = this.epochAt(rec.formedAt);
-        const f = sealFrame(n.kdev, { ...h, epoch: fe, ms: rec.formedAt - epochStart(fe, this.t0) }, dataPt(K.REPAIR, rec.msgId, rec.text));
+        const f = sealFrame(n.kdev, { ...h, epoch: fe, ms: rec.formedAt - epochStart(fe, this.t0) }, rec.zone ? zonePt(rec.msgId, rec.zone, rec.text) : dataPt(K.REPAIR, rec.msgId, rec.text));
         this.tx(f, `repair "${rec.text}" for ${n.name}`);
         rec.repairs++;
         budget--;

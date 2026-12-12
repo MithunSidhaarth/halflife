@@ -64,6 +64,7 @@ export const K = {
   PONG: 3,
   TEXT: 4,
   REPAIR: 5,
+  ZALERT: 6, // zone-scoped alert (broadcast or repair): [6][msgId u16][n u8][seat u16 * n][utf8 text]
 } as const;
 export type K = (typeof K)[keyof typeof K];
 
@@ -75,7 +76,24 @@ export function dataPt(kind: K, msgId: number, text: string): Uint8Array {
   b.set(t, 3);
   return b;
 }
-export function readData(pt: Uint8Array): { kind: K; msgId: number; text: string } {
+/** Zone alert: only nodes whose seat is listed act on it; everyone else still ACKs (delivery stays measurable). */
+export function zonePt(msgId: number, zone: number[], text: string): Uint8Array {
+  const seats = zone.slice(0, 255);
+  const t = enc.encode(text).subarray(0, 200);
+  const b = new Uint8Array(4 + seats.length * 2 + t.length);
+  b[0] = K.ZALERT;
+  put16(b, 1, msgId);
+  b[3] = seats.length;
+  seats.forEach((s, i) => put16(b, 4 + i * 2, s));
+  b.set(t, 4 + seats.length * 2);
+  return b;
+}
+export function readData(pt: Uint8Array): { kind: K; msgId: number; text: string; zone?: number[] } {
+  if (pt[0] === K.ZALERT && pt.length >= 4) {
+    const n = pt[3];
+    const zone = Array.from({ length: n }, (_, i) => u16(pt, 4 + i * 2));
+    return { kind: K.ZALERT, msgId: u16(pt, 1), text: dec.decode(pt.subarray(4 + n * 2)), zone };
+  }
   return { kind: pt[0] as K, msgId: u16(pt, 1), text: dec.decode(pt.subarray(3)) };
 }
 

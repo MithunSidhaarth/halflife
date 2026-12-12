@@ -191,3 +191,27 @@ describe('PS3 + PS4: healing from failure and from capture', () => {
     expect(beacon.wire[beacon.wire.length - 1]).toBe(0);
   });
 });
+
+describe('City command center: zone-scoped commands', () => {
+  test('a zone alert opens everywhere, only seats in the zone act, everyone ACKs', async () => {
+    const id = hub.alert('EVACUATE ZONE A', 7, 0, [a.seat])!;
+    await run(2500);
+    const ina = a.alerts.find((x) => x.text === 'EVACUATE ZONE A')!;
+    const inb = b.alerts.find((x) => x.text === 'EVACUATE ZONE A')!;
+    expect(ina.state).toBe('open');
+    expect(ina.inZone).toBe(true);
+    expect(inb.inZone).toBe(false);
+    expect(hub.alerts.get(id)!.zone).toEqual([a.seat]);
+    expect(hub.alerts.get(id)!.acks.size).toBe(2);
+  });
+  test('a scheduled zone alert stays sealed until its release key is disclosed', async () => {
+    hub.alert('SHELTER ZONE B', 6, 3, [b.seat]);
+    await run(600);
+    expect(b.alerts.find((x) => x.state === 'sealed')).toBeDefined();
+    expect(b.alerts.find((x) => x.text === 'SHELTER ZONE B')).toBeUndefined();
+    await run(3500);
+    const got = b.alerts.find((x) => x.text === 'SHELTER ZONE B')!;
+    expect(got.state).toBe('open');
+    expect(got.inZone).toBe(true);
+  });
+});
