@@ -56,10 +56,13 @@ describe('PS1: link protocol', () => {
     expect(hub.nodes.get(a.id)?.lastPong).toBeDefined();
   });
   test('T3 loss: 35% frame loss each way, retransmission still delivers', async () => {
+    let seed = 7;
+    const rnd = vi.spyOn(Math, 'random').mockImplementation(() => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31));
     link.loss = 0.35;
     const ids = [1, 2, 3, 4].map((i) => hub.unicast(a.id, `p${i}`)!);
     await run(9000);
     link.loss = 0;
+    rnd.mockRestore();
     const delivered = hub.sched.log.filter((e) => e.type === 'deliver' && ids.includes(e.id));
     const retries = hub.sched.log.filter((e) => e.type === 'retry' && ids.includes(e.id));
     expect(delivered.length).toBe(4);

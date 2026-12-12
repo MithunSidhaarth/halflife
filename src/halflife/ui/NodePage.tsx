@@ -254,7 +254,7 @@ function Open({ a, hn, color, life }: { a: Alert; hn: number; color: string; lif
   return (
     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, filter: 'blur(8px)' }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} className="w-full">
       <div className="font-mono text-[11px] uppercase tracking-[0.22em]" style={{ color: dead ? '#6B7380' : 'rgba(242,238,230,0.78)' }}>
-        {a.inZone === false && !dead ? 'received · not your zone' : a.v0 ? (a.replayed ? 'EMBER-0 · replay accepted' : 'EMBER-0 · no tag, no window') : dead ? 'key erased' : `P${a.prio} · opened ${Math.max(0, ((a.openedAt ?? 0) - (a.releaseAt - n0(hn, a))) / 1000).toFixed(2)} s after release`}
+        {a.inZone === false && !dead ? 'received · not your zone' : a.quorum && !dead ? 'P7 · fired by crowd quorum' : a.v0 ? (a.replayed ? 'EMBER-0 · replay accepted' : 'EMBER-0 · no tag, no window') : dead ? 'key erased' : `P${a.prio} · opened ${Math.max(0, ((a.openedAt ?? 0) - (a.releaseAt - n0(hn, a))) / 1000).toFixed(2)} s after release`}
       </div>
       <div className={`mt-4 font-display font-bold leading-[0.98] tracking-tight transition-all duration-700 ${dead ? 'text-mute blur-[1px]' : ''}`} style={{ fontSize: a.inZone === false ? 26 : a.text.length > 34 ? 38 : 50, textShadow: '0 2px 30px rgba(0,0,0,0.35)' }}>
         {a.text}
