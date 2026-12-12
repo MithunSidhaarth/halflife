@@ -13,6 +13,7 @@ import { addVirtual, HOP_LATENCY_MS } from './fleet';
 import { C, activeAlert, inZone, makeWorld, seatsInZone, type World, type Zone } from './world';
 
 const Scene = lazy(() => import('./Scene'));
+let fleetOnce: Promise<void> | null = null; // StrictMode runs effects twice; build the fleet once
 
 const COMMANDS = [
   { key: 'EVACUATE', prio: 7, line: 'Leave now via the nearest lit street.', tone: C.ember },
@@ -20,15 +21,16 @@ const COMMANDS = [
   { key: 'FLOOD', prio: 5, line: 'Flood warning. Move to high ground.', tone: C.amber },
   { key: 'ALL CLEAR', prio: 3, line: 'All clear. Resume normal movement.', tone: C.sky },
 ] as const;
-const WHEN = [0, 5, 10] as const;
+const WHEN = [0, 3, 6] as const;
 
 export default function CityPage() {
   const [s, setS] = useState<HubSession | null>(null);
   useEffect(() => {
     document.title = 'HALF-LIFE · City command';
-    void startHub().then(async (sess) => {
+    void startHub().then((sess) => {
       setS(sess);
-      if (!sess.fleet.nodes.length) await addVirtual(sess, Number(params.get('virt') ?? 24));
+      (window as unknown as { __city: HubSession }).__city = sess;
+      fleetOnce ??= addVirtual(sess, Number(params.get('virt') ?? 30));
     });
   }, []);
   if (!s)
@@ -414,7 +416,7 @@ function Ticker({ hub }: { hub: Hub }) {
         </span>
         <span className="text-line">│</span>
         <span className="text-amber">
-          F[{e - KEEP_EPOCHS}] <span className="text-soft">erased on every light</span>
+          F[{Math.max(0, e - KEEP_EPOCHS)}] <span className="text-soft">erased on every light</span>
         </span>
         <span className="text-line">│</span>
         <span className="text-soft">

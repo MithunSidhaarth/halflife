@@ -32,7 +32,7 @@ interface Props {
 export default function CityScene(p: Props) {
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       camera={{ position: [10, 44, 46], fov: 30, near: 0.5, far: 400 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onPointerMissed={() => p.onSelect(null)}
@@ -108,11 +108,11 @@ void main() {
   vec2 f = abs(fract(g + 0.5) - 0.5) * uS;     // distance to the nearest street centre line
   float dl = min(f.x, f.y);
   float road = 1.0 - smoothstep(0.62, 0.68, dl);
-  vec3 col = mix(vec3(0.050, 0.058, 0.074), vec3(0.082, 0.092, 0.115), road);
-  col += vec3(0.09, 0.1, 0.12) * smoothstep(0.05, 0.0, abs(dl - 0.95)) * 0.8;   // kerb
+  vec3 col = mix(vec3(0.006, 0.007, 0.009), vec3(0.016, 0.018, 0.024), road);
+  col += vec3(0.03, 0.034, 0.042) * smoothstep(0.05, 0.0, abs(dl - 0.95));   // kerb
   float along = f.x < f.y ? g.y : g.x;
   float dash = step(0.55, fract(along * uS / 1.4));
-  col += vec3(0.16, 0.13, 0.08) * smoothstep(0.04, 0.0, dl) * dash * 0.7;   // centre dashes
+  col += vec3(0.05, 0.04, 0.02) * smoothstep(0.04, 0.0, dl) * dash;   // centre dashes
 
   // operator zone
   if (uZoneOn > 0.5) {
@@ -132,7 +132,7 @@ void main() {
   col += vec3(0.36, 0.78, 1.0) * ring * (0.25 + 0.5 * road);
 
   float fade = smoothstep(uFadeR * 0.55, uFadeR, length(p - uCenter));
-  col = mix(col, vec3(0.059, 0.067, 0.082), fade);
+  col = mix(col, vec3(0.005, 0.0055, 0.007), fade);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -253,19 +253,19 @@ void main() {
   float edge = clamp(e.x * e.y + e.y * e.z + e.x * e.z, 0.0, 1.0);
 
   float shade = 0.55 + 0.45 * max(dot(vN, normalize(vec3(-0.4, 1.0, 0.3))), 0.0);
-  vec3 col = vec3(0.075, 0.085, 0.105) * shade;
+  vec3 col = vec3(0.022, 0.026, 0.034) * shade;
   vec3 warm = vec3(1.0, 0.8, 0.55) * (0.25 + 0.35 * hash(cell * 1.7));
   float inside = uZoneOn * step(uZoneMin.x, vW.x) * step(vW.x, uZoneMax.x) * step(uZoneMin.y, vW.z) * step(vW.z, uZoneMax.y);
   vec3 amber = vec3(1.0, 0.55, 0.2);
   float pulse = 0.55 + 0.45 * sin(uTime * 6.0 - vW.y * 0.8);
   warm = mix(warm, amber * (0.6 + 0.8 * uAlarm * pulse), inside);
   col += win * lit * warm * 0.7;
-  col += win * (1.0 - lit) * vec3(0.03, 0.035, 0.045);
-  vec3 edgeCol = mix(vec3(0.16, 0.18, 0.22), amber * (0.6 + 1.4 * uAlarm * pulse), inside);
+  col += win * (1.0 - lit) * vec3(0.008, 0.01, 0.014);
+  vec3 edgeCol = mix(vec3(0.05, 0.06, 0.075), amber * (0.6 + 1.4 * uAlarm * pulse), inside);
   col += edge * edgeCol * (0.55 + 0.45 * top);
 
   float fade = smoothstep(uFadeR * 0.5, uFadeR, length(vW.xz - uCenter));
-  col = mix(col, vec3(0.059, 0.067, 0.082), fade);
+  col = mix(col, vec3(0.005, 0.0055, 0.007), fade);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -766,7 +766,7 @@ function Spire({ hub, world }: { hub: Hub; world: World }) {
     // F column: held keys F[e-10..e] stacked downward from the "now" plane; F[e-11] is being erased.
     const f = F.current!;
     for (let k = 0; k <= KEEP_EPOCHS; k++) {
-      const y = 3.0 - (k + ease - 1) * SLAB * 0.55;
+      const y = 3.0 - (k + ease - 1) * SLAB * 0.62;
       const erasing = k === KEEP_EPOCHS;
       const sc = erasing ? 1 - ease : 1;
       o.position.set(-0.85, y, 0);
