@@ -4,6 +4,8 @@
 
 Track 1 · PS2 *The Short Window* · Smart Message Queue Scheduler
 
+**Live:** [lastcall-a9c.pages.dev](https://lastcall-a9c.pages.dev) · [city hub](https://lastcall-a9c.pages.dev/?mode=hub) · [open on a phone](https://lastcall-a9c.pages.dev/?mode=device)
+
 ![Lastcall: the five sponsor tests run live in the browser](docs/media/hero.jpg)
 
 ## The problem
@@ -73,8 +75,8 @@ A seeded fuzzer throws random arrivals, failed sends, clock jumps, capacities an
 
 The simulator proves the rules. Live mode shows them on real devices, with a real network as the signal window.
 
-1. On the laptop, open `/?mode=hub`. This is the city hub. It shows every device, what arrived, and every receipt for a dropped message.
-2. On each phone, open `/?mode=device`. The phone runs the same `Scheduler` on its monotonic clock (`performance.now()`) and sends to the hub over HTTPS.
+1. On the laptop, open [`/?mode=hub`](https://lastcall-a9c.pages.dev/?mode=hub). This is the city hub. It shows every device, what arrived, and every receipt for a dropped message.
+2. On each phone, open [`/?mode=device`](https://lastcall-a9c.pages.dev/?mode=device). The phone runs the same `Scheduler` on its monotonic clock (`performance.now()`) and sends to the hub over HTTPS.
 3. Turn on airplane mode. The window closes. Messages keep forming and their fuses keep burning. Turn it off, and the phone sends the most important message that can still make it first. Anything that expired while offline is reported to the hub as a drop receipt once the link is idle.
 4. No phones to hand? Click **+5 virtual devices** on the hub. They run the same code in the browser tab, with a link that drops for 3 to 10 s at a time.
 
