@@ -33,7 +33,7 @@ export const S7Proof: React.FC = () => {
           })}
         </div>
         <div style={{fontFamily: F.mono, fontSize: 20, color: C.soft, marginTop: 28, opacity: tween(f, 130, 146)}}>
-          <span style={{color: C.blue}}>{PROOF.violations} violations</span> · seed {PROOF.seed} · rerun it yourself
+          <span style={{color: C.blue}}>{PROOF.violations} violations</span>{PROOF.seed ? ` · seed ${PROOF.seed}` : ''} · rerun it yourself
         </div>
       </div>
 

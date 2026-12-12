@@ -13,7 +13,7 @@ export const BRAND = {
 export const PROOF = {
   fuzzEvents: 1_000_000,
   violations: 0,
-  seed: '0x5EED1E55',
+  seed: '2026', // matches the app's Proof tab default (1M events, 0 violations)
   sponsorTests: [
     'Priority order',
     'Scheduled broadcast, never early',
@@ -27,5 +27,6 @@ export const STORY = {
   windowMs: 3000,
   queueSize: 42,
   alarmPosition: 37,
-  lastcallAlarmMs: 180,
+  lastcallAlarmMs: 180, // width of the alarm frame on the duel track
+  alarmAfterFormingS: 1.25, // app's real duel result
 };

@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
-import {C, F} from '../theme';
+import {C} from '../theme';
 import {Backdrop, Eyebrow, Words, tween} from '../kit';
 import {BRAND} from '../config';
 import {FuseLine, Wordmark} from './S4Title';

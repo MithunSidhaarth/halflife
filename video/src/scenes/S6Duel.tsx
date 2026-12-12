@@ -82,7 +82,7 @@ const Lane: React.FC<{name: string; blocks: Blk[]; y: number; win: boolean; acce
         <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
           {win ? <Tick size={22} t={alarmDone ? tween(f, P0 + 15, P0 + 25) : 0} /> : <Cross size={22} t={ended ? tween(f, P1, P1 + 10) : 0} />}
           alarm{' '}
-          <span style={{color: win ? C.blue : C.amber}}>{win ? (alarmDone ? `${STORY.lastcallAlarmMs} ms` : '…') : ended ? 'never' : '…'}</span>
+          <span style={{color: win ? C.blue : C.amber}}>{win ? (alarmDone ? `${STORY.alarmAfterFormingS} s` : '…') : ended ? 'never' : '…'}</span>
         </div>
         <div>critical <span style={{color: win ? C.blue : C.amber}}>{blocks.filter((b) => b.tone === 'amber' && ms >= b.b).length} / 3</span></div>
         <div>sent <span style={{color: C.paper}}>{blocks.filter((b) => ms >= b.b && !b.cut).length}</span></div>
@@ -99,7 +99,7 @@ export const S6Duel: React.FC = () => {
     <Backdrop>
       <div style={{position: 'absolute', left: 150, top: 120, right: 150, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end'}}>
         <div>
-          <Eyebrow at={2}>Replay · same 42-message trace · same window</Eyebrow>
+          <Eyebrow at={2}>Illustration · same queue · same 3 s window</Eyebrow>
           <div style={{fontFamily: F.head, fontSize: 48, fontWeight: 600, color: C.paper, marginTop: 10, opacity: tween(f, 6, 22), letterSpacing: '-0.02em'}}>Side by side.</div>
         </div>
         <div style={{fontFamily: F.mono, fontSize: 48, fontWeight: 600, color: C.paper, opacity: tween(f, 10, 24)}}>
@@ -112,7 +112,7 @@ export const S6Duel: React.FC = () => {
         <Lane name={BRAND.name} blocks={lc} y={520} win accent={C.amber} />
       </div>
       <div style={{position: 'absolute', left: 470, top: 640, fontFamily: F.mono, fontSize: 16, color: C.dim, opacity: tween(f, P1 + 6, P1 + 16)}}>
-        <span style={{position: 'absolute', left: 0, whiteSpace: 'nowrap'}}>↑ alarm in the first {STORY.lastcallAlarmMs} ms</span>
+        <span style={{position: 'absolute', left: 0, whiteSpace: 'nowrap'}}>↑ alarm out first, {STORY.alarmAfterFormingS} s after it formed</span>
         <span style={{position: 'absolute', left: 900, whiteSpace: 'nowrap'}}>↑ won't start a frame it can't finish</span>
       </div>
       <AbsoluteFill style={{justifyContent: 'flex-end', paddingBottom: 120}}>

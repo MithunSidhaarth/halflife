@@ -272,7 +272,7 @@ export const Lock: React.FC<{open: number; size?: number; color?: string}> = ({o
   <svg width={size} height={size * 1.15} viewBox="0 0 40 46" style={{overflow: 'visible'}}>
     <g transform={`translate(0 ${-open * 7}) `}>
       <path
-        d={`M11 20 V13 a9 9 0 0 1 18 0 V${20 - open * 0}`}
+        d="M11 20 V13 a9 9 0 0 1 18 0 V20"
         fill="none"
         stroke={color}
         strokeWidth={3.5}
