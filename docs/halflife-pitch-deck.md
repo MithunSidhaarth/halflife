@@ -3,7 +3,7 @@
 - Deck: https://claude.ai/artifact/5q7UTDCGTHnG8fyrtnawyD
 - Demo script doc: https://claude.ai/artifact/B1y5oHDm42JrSyCzDCxrXZ
 
-Still open: [team name], heal-time and delivery figures on slide 11, EMBER v2 round count on slide 12.
+Still open: [team name].
 
 ## Slide text
 
@@ -177,12 +177,12 @@ Everyone scans the hub’s QR code. Each phone becomes a streetlight node and gl
 Whole rows go dark for real. The hub sees them as unreachable.
 03 · HEAL
 Watch it recover
-The live chart shows delivery rate dip and climb back, and how long healing took.
-[__]%
-delivery rate during the outage
-[__] s
-time to heal after rows return
-Figures from the live run · hops are logical over the hub; the failures are real
+The hub marks silent phones unreachable, reroutes around them, and logs how long the reroute took.
+5 s
+until a silent node is marked unreachable
+ms
+to reroute, timed live in the hub log
+Node timeout 5000 ms · hops are logical over the hub; the failures are real
 11
 
 > Notes: This is the part the room remembers. Every phone in the audience is a streetlight on the same network. We ask two rows to switch on airplane mode, which is a real failure, and the hub’s chart shows delivery dipping and recovering. Say the honesty line out loud: the hops are logical, routed through the hub, but every failure you see is real. Fill the two numbers from the live run, or read them off the hub.
@@ -195,7 +195,7 @@ ARX duplex AEAD: add, rotate, XOR. No tables, no multiplies, easy on a microcont
 SIZES
 32 B state + 16 B key; 64-bit tag; 8 B crypto overhead; 2.2 µs to seal
 EMBER-0 (weak, on purpose) | EMBER v2
-Rounds | 3 | [__]
+Rounds | 3 | 12 init/final · 6 per block
 Tag | None | 64-bit, checked before decrypt
 Nonce | Sequence number only | Epoch + device + seq
 Keys | One shared key | Per device, from the two chains

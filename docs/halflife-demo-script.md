@@ -32,7 +32,7 @@ Three roles: the **driver** runs the hub on the projector, the **speaker** talks
 
 ## 1:10 to 1:35 · The city heals (slide 11)
 
-"Your phones are the streetlights. Rows two and four: airplane mode, now." Point at the hub chart. "Delivery drops. Rows back on." Read the recovery off the chart: "Healed in [__] seconds." Honesty line: "The hops are logical through the hub; every failure you just caused was real."
+"Your phones are the streetlights. Rows two and four: airplane mode, now." Point at the hub chart. "Delivery drops. Rows back on." Read the reroute time off the hub log: "Dead nodes spotted in five seconds, rerouted in [X] milliseconds." Honesty line: "The hops are logical through the hub; every failure you just caused was real."
 
 ## 1:35 to 2:20 · The climax: the room becomes the siren (slides 6 and 15)
 
