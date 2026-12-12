@@ -129,7 +129,7 @@ export class Scheduler {
     this.q = this.q.filter((m) => {
       if (now >= m.deadline) {
         gone.push(m);
-        this.emit(now, 'expire', m.id, `lifetime over: formed ${fmt(m.formedAt)}, deadline ${fmt(m.deadline)}, ${m.attempts} attempt(s), never sent`);
+        this.emit(now, 'expire', m.id, `lifetime over: formed ${fmt(m.formedAt)}, deadline ${fmt(m.deadline)}, ${m.attempts ? `${m.attempts} failed attempt(s), never delivered` : "never sent"}`);
         return false;
       }
       return true;

@@ -21,6 +21,7 @@ export interface Inflight {
   id: string;
   start: number;
   end: number;
+  failed?: boolean;
 }
 
 export interface Frame {
@@ -103,7 +104,9 @@ export function simulate(spec: SimSpec): SimResult {
     if (inflight) {
       if (!up) {
         const tr = tracks.get(inflight.id)!;
-        tr.sends[tr.sends.length - 1].end = t;
+        const last = tr.sends[tr.sends.length - 1];
+        last.end = t;
+        last.failed = true;
         s.retry(inflight.msg, t, spec.retryBackoffMs);
         inflight = null;
       } else if (t >= inflight.end) {
