@@ -166,14 +166,16 @@ function Gate({ ok, label, detail }: { ok: boolean; label: string; detail: strin
 
 /* ---------------- Verdict: the sponsor's test, checked ---------------- */
 
-export function Verdict({ checks, done }: { checks: Check[]; done: boolean }) {
+export function Verdict({ checks, done, modified }: { checks: Check[]; done: boolean; modified?: boolean }) {
   const pass = checks.every((c) => c.ok);
   return (
     <section>
       <Header
-        label="Result"
+        label={modified ? 'Result · your run' : 'Result'}
         right={
-          done ? (
+          modified ? (
+            <span className="font-mono text-[10px] text-mute">checks are for the original scenario</span>
+          ) : done ? (
             <motion.span initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className={clsx('rounded-[3px] px-1.5 py-px font-mono text-[10px] tracking-wider', pass ? 'bg-ok text-ink' : 'bg-ember text-ink')}>
               {pass ? 'PASS' : 'FAIL'}
             </motion.span>

@@ -2,7 +2,8 @@ import clsx from 'clsx';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { duel, scenarios } from './core/scenarios';
-import { simulate } from './core/sim';
+import { simulate, type Arrival } from './core/sim';
+import { Inject } from './ui/Inject';
 import { Timeline } from './ui/Timeline';
 import { EventLog, QueuePanel, Verdict, WhyPanel } from './ui/Panels';
 import { Duel } from './ui/Duel';
@@ -23,7 +24,12 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(() => (params.get('view') === 'duel' ? 'F-99' : null));
   const sc = scenarios.find((s) => s.key === view);
 
-  const run = useMemo(() => (sc ? simulate(sc.build()) : null), [sc]);
+  const [extra, setExtra] = useState<Arrival[]>([]);
+  const run = useMemo(() => {
+    if (!sc) return null;
+    const spec = sc.build();
+    return simulate({ ...spec, arrivals: [...spec.arrivals, ...extra] });
+  }, [sc, extra]);
   const duelRun = useMemo(() => duel(), []);
   const checks = useMemo(() => (sc && run ? sc.verify(run) : []), [sc, run]);
   const duration = view === 'duel' ? duelRun.lastcall.spec.durationMs : run?.spec.durationMs ?? 0;
@@ -33,6 +39,7 @@ export default function App() {
   const go = (v: View) => {
     setView(v);
     setSelected(v === 'duel' ? 'F-99' : null);
+    setExtra([]);
     seek(0, true);
   };
 
@@ -129,15 +136,23 @@ export default function App() {
                 <Duel fifo={duelRun.fifo} lastcall={duelRun.lastcall} t={t} selected={selected} onSelect={setSelected} />
               ) : (
                 run && (
-                  <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-                    <div className="space-y-6">
+                  <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                    <div className="min-w-0 space-y-6">
                       <div className="rounded-xl border border-line bg-panel p-5">
-                        <Timeline result={run} t={t} selected={selected} onSelect={setSelected} />
+                        <div className="overflow-x-auto"><div className="min-w-[760px]">
+                          <Timeline result={run} t={t} selected={selected} onSelect={setSelected} />
+                        </div></div>
                         <Legend />
                       </div>
-                      <div className="grid gap-6 md:grid-cols-2">
+                      <Inject
+                        t={t}
+                        count={extra.length}
+                        onInject={(a) => { setExtra((x) => [...x, a]); setSelected(a.msg.id); setPlaying(() => true); }}
+                        onClear={() => { setExtra([]); setSelected(null); }}
+                      />
+                      <div className="grid gap-6 md:grid-cols-2 [&>*]:min-w-0">
                         <div className="rounded-xl border border-line bg-panel p-5">
-                          <Verdict checks={checks} done={t >= duration} />
+                          <Verdict checks={checks} done={t >= duration} modified={extra.length > 0} />
                         </div>
                         <div className="rounded-xl border border-line bg-panel p-5">
                           <EventLog log={run.log} t={t} onSelect={setSelected} />

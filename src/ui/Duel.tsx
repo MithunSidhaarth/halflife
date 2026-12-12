@@ -6,7 +6,7 @@ import { s2 } from './lib';
 
 export function Duel({ fifo, lastcall, t, selected, onSelect }: { fifo: SimResult; lastcall: SimResult; t: number; selected: string | null; onSelect: (id: string) => void }) {
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 gap-6">
       <Lane name="FIFO" sub="first in, first out. Respects expiry and schedules, ignores priority." result={fifo} t={t} selected={selected} onSelect={onSelect} />
       <Lane name="Lastcall" sub="priority, then nearest deadline. Same trace, same windows, same radio." result={lastcall} t={t} selected={selected} onSelect={onSelect} hero />
     </div>
@@ -37,7 +37,9 @@ function Lane({ name, sub, result, t, hero, selected, onSelect }: { name: string
           </div>
         </div>
       </div>
-      <Timeline result={result} t={t} dense selected={selected} onSelect={onSelect} />
+      <div className="overflow-x-auto"><div className="min-w-[760px]">
+        <Timeline result={result} t={t} dense selected={selected} onSelect={onSelect} />
+      </div></div>
     </div>
   );
 }
