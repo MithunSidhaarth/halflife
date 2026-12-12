@@ -17,7 +17,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { KEEP_EPOCHS } from '../core/chains';
 import type { Hub, NodeRec } from '../runtime/hub';
-import { C, LAMP_H, LIT_DELAY, S, activeAlert, grid, inZone, parentOf, type World, type Zone } from './world';
+import { C, LAMP_H, LIT_DELAY, S, activeAlert, grid, inZone, parentOf, pendingQuorum, type World, type Zone } from './world';
 
 interface Props {
   hub: Hub;
@@ -99,7 +99,7 @@ void main() {
 }`;
 
 const groundFrag = /* glsl */ `
-uniform float uTime, uS, uBeacon, uZoneOn, uAlarm, uFadeR;
+uniform float uTime, uS, uBeacon, uZoneOn, uAlarm, uFadeR, uSiren;
 uniform vec2 uOrigin, uGate, uZoneMin, uZoneMax, uCenter;
 varying vec3 vW;
 void main() {
@@ -131,6 +131,13 @@ void main() {
   float ring = smoothstep(0.5, 0.0, abs(r - R)) * (1.0 - uBeacon) * (1.0 - uBeacon);
   col += vec3(0.36, 0.78, 1.0) * ring * (0.25 + 0.5 * road);
 
+  // crowd quorum fired: one siren shockwave across the whole city, plus a flash
+  if (uSiren >= 0.0 && uSiren < 2.5) {
+    float rs = uSiren * 38.0;
+    float wave = smoothstep(1.6, 0.0, abs(r - rs)) * (1.0 - uSiren / 2.5);
+    col += vec3(1.0, 0.35, 0.15) * (wave * 0.9 + 0.08 * exp(-uSiren * 3.0));
+  }
+
   float fade = smoothstep(uFadeR * 0.55, uFadeR, length(p - uCenter));
   col = mix(col, vec3(0.005, 0.0055, 0.007), fade);
   gl_FragColor = vec4(col, 1.0);
@@ -143,7 +150,7 @@ function Ground({ hub, world, drawing, onZone }: { hub: Hub; world: World; drawi
         vertexShader: groundVert,
         fragmentShader: groundFrag,
         uniforms: {
-          uTime: { value: 0 }, uS: { value: S }, uBeacon: { value: 1 }, uZoneOn: { value: 0 }, uAlarm: { value: 0 }, uFadeR: { value: 60 },
+          uTime: { value: 0 }, uS: { value: S }, uBeacon: { value: 1 }, uSiren: { value: -1 }, uZoneOn: { value: 0 }, uAlarm: { value: 0 }, uFadeR: { value: 60 },
           uOrigin: { value: new THREE.Vector2() }, uGate: { value: new THREE.Vector2() }, uZoneMin: { value: new THREE.Vector2() },
           uZoneMax: { value: new THREE.Vector2() }, uCenter: { value: new THREE.Vector2() },
         },
@@ -170,6 +177,8 @@ function Ground({ hub, world, drawing, onZone }: { hub: Hub; world: World; drawi
       u.uZoneMax.value.set(z.max[0], z.max[1]);
     }
     u.uAlarm.value = a?.releasedAt && now >= a.releasedAt && now < a.deadline && !world.draft ? 1 : 0;
+    const fired = [...hub.alerts.values()].filter((x) => x.quorum?.firedAt && x.quorum.fireAt).pop();
+    u.uSiren.value = fired && now >= fired.quorum!.fireAt! ? (now - fired.quorum!.fireAt!) / 1000 : -1;
   });
   const rect = (a: THREE.Vector3, b: THREE.Vector3): Zone => ({
     min: [Math.min(a.x, b.x), Math.min(a.z, b.z)],
@@ -408,6 +417,9 @@ function Lamp({ id, hub, world, selected, onSelect }: { id: number; hub: Hub; wo
   );
   const beamMesh = useRef<THREE.Mesh>(null);
   const phoneRing = useRef<THREE.Mesh>(null);
+  const guard = useRef<THREE.Mesh>(null);
+  const guardMat = useRef<THREE.MeshBasicMaterial>(null);
+  const guardFill = useRef<THREE.Mesh>(null);
   const born = useRef(Date.now());
 
   useEffect(() => () => void world.pos.delete(id), [id, world]);
@@ -510,6 +522,14 @@ function Lamp({ id, hub, world, selected, onSelect }: { id: number; hub: Hub; wo
     sel.current!.visible = selected || world.hover === id;
     sel.current!.rotation.z = t * 0.8;
     phoneRing.current!.visible = !n.virtual && n.status !== 'evicted';
+    // crowd-quorum guardian: hollow sky ring while it holds a share, filled amber once it approves
+    const qr = pendingQuorum(a);
+    const isG = !!qr?.guardians.some((x) => x.id === id);
+    const ok = isG && qr!.approvals.has(id);
+    guard.current!.visible = isG;
+    guardFill.current!.visible = ok;
+    guard.current!.rotation.z = t * (ok ? 0 : 1.5);
+    guardMat.current!.color.copy(ok ? COL.amber : COL.sky).multiplyScalar(ok ? 2 : 1 + 0.6 * Math.sin(t * 6));
     phoneRing.current!.rotation.z = -t * 0.5;
   });
 
@@ -554,6 +574,14 @@ function Lamp({ id, hub, world, selected, onSelect }: { id: number; hub: Hub; wo
       <mesh ref={sel} rotation-x={-Math.PI / 2} position={[0, 0.05, 0]}>
         <ringGeometry args={[1.25, 1.32, 6]} />
         <meshBasicMaterial color="#F2EEE6" transparent opacity={0.9} toneMapped={false} />
+      </mesh>
+      <mesh ref={guard} rotation-x={-Math.PI / 2} position={[0, 0.06, 0]}>
+        <ringGeometry args={[1.9, 2.1, 64, 1, 0, Math.PI * 1.75]} />
+        <meshBasicMaterial ref={guardMat} transparent opacity={0.95} toneMapped={false} />
+      </mesh>
+      <mesh ref={guardFill} rotation-x={-Math.PI / 2} position={[0, 0.05, 0]}>
+        <circleGeometry args={[1.9, 64]} />
+        <meshBasicMaterial color={C.amber} transparent opacity={0.22} depthWrite={false} toneMapped={false} />
       </mesh>
       <mesh ref={phoneRing} rotation-x={-Math.PI / 2} position={[0, 0.05, 0]}>
         <ringGeometry args={[1.55, 1.6, 64, 1, 0, Math.PI * 1.6]} />

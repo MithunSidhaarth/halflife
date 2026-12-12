@@ -10,7 +10,7 @@ import { hex4 } from '../runtime/proto';
 import type { AlertRec, Hub, HubEvent } from '../runtime/hub';
 import { joinUrl, params, startHub, useLive, useNow, isLocal, type HubSession } from '../ui/session';
 import { addVirtual, HOP_LATENCY_MS } from './fleet';
-import { C, activeAlert, inZone, makeWorld, seatsInZone, type World, type Zone } from './world';
+import { C, activeAlert, inZone, makeWorld, pendingQuorum, seatsInZone, type World, type Zone } from './world';
 
 const Scene = lazy(() => import('./Scene'));
 let fleetOnce: Promise<void> | null = null; // StrictMode runs effects twice; build the fleet once
@@ -52,6 +52,8 @@ function Command({ s }: { s: HubSession }) {
   const [cmd, setCmd] = useState(0);
   const [when, setWhen] = useState<(typeof WHEN)[number]>(0);
   const [zoneN, setZoneN] = useState(0);
+  const [quorum, setQuorum] = useState(false);
+  const [auto, setAuto] = useState(s.fleet.autoApprove);
 
   const ids = [...hub.nodes.keys()];
 
@@ -76,10 +78,10 @@ function Command({ s }: { s: HubSession }) {
   const issue = useCallback(() => {
     const c = COMMANDS[cmd];
     const where = armed ? armed.name : 'CITYWIDE';
-    hub.alert(`${c.key} · ${where}. ${c.line}`, c.prio, when, armed?.seats);
+    hub.alert(`${c.key} · ${where}. ${c.line}`, c.prio, quorum ? 0 : when, armed?.seats, quorum);
     world.draft = null;
     setArmed(null);
-  }, [armed, cmd, hub, when, world]);
+  }, [armed, cmd, hub, when, world, quorum]);
 
   const clearZone = () => {
     world.draft = null;
@@ -123,6 +125,8 @@ function Command({ s }: { s: HubSession }) {
       <Composer
         cmd={cmd} setCmd={setCmd} when={when} setWhen={setWhen} drawing={drawing} setDrawing={setDrawing}
         armed={armed} clearZone={clearZone} issue={issue} blackout={blackout} revive={() => s.fleet.reviveAll()}
+        quorum={quorum} setQuorum={setQuorum}
+        auto={auto} setAuto={(v) => { s.fleet.setAuto(v); setAuto(v); }}
       />
       <Live hub={hub} />
       <Ticker hub={hub} />
@@ -223,6 +227,7 @@ function Composer(p: {
   cmd: number; setCmd: (i: number) => void; when: (typeof WHEN)[number]; setWhen: (w: (typeof WHEN)[number]) => void;
   drawing: boolean; setDrawing: (d: boolean) => void; armed: { seats: number[]; name: string } | null;
   clearZone: () => void; issue: () => void; blackout: () => void; revive: () => void;
+  quorum: boolean; setQuorum: (v: boolean) => void; auto: boolean; setAuto: (v: boolean) => void;
 }) {
   const c = COMMANDS[p.cmd];
   return (
@@ -270,18 +275,36 @@ function Composer(p: {
         </button>
       </div>
 
-      <div className="mt-4 font-mono text-[10.5px] uppercase tracking-[0.22em] text-mute">When</div>
-      <div className="mt-2 grid grid-cols-3 gap-1.5">
+      <div className="mt-4 font-mono text-[10.5px] uppercase tracking-[0.22em] text-mute">Release</div>
+      <div className="mt-2 grid grid-cols-4 gap-1.5">
         {WHEN.map((w) => (
           <button
             key={w}
-            onClick={() => p.setWhen(w)}
-            className={`rounded-xl border py-2 font-mono text-[12.5px] transition ${w === p.when ? 'border-paper/70 text-paper' : 'border-line text-mute hover:text-paper'}`}
+            onClick={() => {
+              p.setWhen(w);
+              p.setQuorum(false);
+            }}
+            className={`rounded-xl border py-2 font-mono text-[12px] transition ${!p.quorum && w === p.when ? 'border-paper/70 text-paper' : 'border-line text-mute hover:text-paper'}`}
           >
-            {w === 0 ? 'now' : `+${w} s sealed`}
+            {w === 0 ? 'now' : `+${w} s`}
           </button>
         ))}
+        <button
+          onClick={() => p.setQuorum(!p.quorum)}
+          title="k of n guardian phones must approve; the hub erased its own key"
+          className={`rounded-xl border py-2 font-mono text-[12px] transition ${p.quorum ? 'border-sky/70 bg-sky/10 text-sky' : 'border-line text-mute hover:text-paper'}`}
+        >
+          quorum
+        </button>
       </div>
+      {p.quorum && (
+        <div className="mt-2 flex items-center justify-between font-mono text-[10.5px] text-soft">
+          <span>sealed until k of n guardian phones approve</span>
+          <button onClick={() => p.setAuto(!p.auto)} className={p.auto ? 'text-sky' : 'text-mute hover:text-paper'}>
+            virtual guardians {p.auto ? 'auto' : 'wait'}
+          </button>
+        </div>
+      )}
 
       <button
         onClick={p.issue}
@@ -293,7 +316,7 @@ function Composer(p: {
           <span>
             <span className="block font-display text-[19px] font-bold tracking-wide">ISSUE {c.key}</span>
             <span className="block font-mono text-[11px] opacity-75">
-              {p.armed ? `${p.armed.name} · ${p.armed.seats.length} lights` : 'citywide'} · P{c.prio} · {p.when ? `opens in ${p.when} s` : 'now'} · dies at 10 s
+              {p.armed ? `${p.armed.name} · ${p.armed.seats.length} lights` : 'citywide'} · P{c.prio} · {p.quorum ? 'crowd quorum' : p.when ? `opens in ${p.when} s` : 'now'} · dies at 10 s
             </span>
           </span>
           <span className="font-mono text-[12px] opacity-70">↵</span>
@@ -362,7 +385,16 @@ function CommandCard({ hub, a, now }: { hub: Hub; a: AlertRec; now: number }) {
   const lat = [...a.acks.values()].sort((x, y) => x - y);
   const p50 = lat.length ? lat[Math.floor(lat.length / 2)] : null;
   const max = lat.length ? lat[lat.length - 1] : null;
-  const status = dead ? 'KEY ERASED · EXPIRED' : sealed ? `SEALED UNTIL R[${a.releaseEpoch || '…'}]` : 'RELEASED';
+  const q = a.quorum;
+  const status = q?.failed
+    ? `QUORUM FAILED · ${q.approvals.size} OF ${q.k}`
+    : dead
+      ? 'KEY ERASED · EXPIRED'
+      : q && !q.firedAt
+        ? `AWAITING ${q.k} OF ${q.n}`
+        : sealed
+          ? q ? 'FIRING' : `SEALED UNTIL R[${a.releaseEpoch || '…'}]`
+          : 'RELEASED';
   const color = dead ? '#6B7380' : sealed ? C.sky : a.prio >= 7 ? C.ember : C.amber;
   return (
     <div className={`overflow-hidden rounded-3xl border bg-panel/85 backdrop-blur-xl transition-colors ${dead ? 'border-line' : 'border-line/80'}`}>
@@ -382,6 +414,26 @@ function CommandCard({ hub, a, now }: { hub: Hub; a: AlertRec; now: number }) {
             ) : null}
           </div>
         </div>
+        {q && (
+          <div className="mt-3">
+            <div className="flex gap-1">
+              {Array.from({ length: q.k }, (_, i) => (
+                <div key={i} className="h-1.5 flex-1 rounded-full transition-colors" style={{ background: i < q.approvals.size ? C.amber : '#2A303A', boxShadow: i < q.approvals.size ? `0 0 10px ${C.amber}` : undefined }} />
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px]">
+              {q.guardians.map((g) => {
+                const ok = q.approvals.get(g.id);
+                return (
+                  <span key={g.id} className={ok != null ? 'text-amber' : 'text-mute'}>
+                    {ok != null ? '●' : '○'} {g.name}
+                    {ok != null ? ` ${(ok / 1000).toFixed(1)} s` : ''}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px] text-mute">
           <div>
             <div className="font-display text-[18px] tabular-nums text-paper">
@@ -471,7 +523,9 @@ function Labels({ hub, world, selected }: { hub: Hub; world: World; selected: nu
       )}
       {[...hub.nodes.values()].map((n) => {
         const sel = n.id === selected;
-        if (n.virtual && !sel) return null;
+        const q = pendingQuorum(a);
+        const guardian = q?.guardians.some((g) => g.id === n.id);
+        if (n.virtual && !sel && !guardian) return null;
         const ack = a?.acks.get(n.id);
         return (
           <div key={n.id} ref={reg(`n:${n.id}`)} className={base}>
@@ -484,6 +538,7 @@ function Labels({ hub, world, selected }: { hub: Hub; world: World; selected: nu
                 {n.virtual ? '' : <span className="text-sky">◉ PHONE · </span>}
                 {n.name}
                 {n.status !== 'online' ? ` · ${n.status.toUpperCase()}` : ''}
+                {guardian ? <span className={q!.approvals.has(n.id) ? 'text-amber' : 'text-sky'}> · {q!.approvals.has(n.id) ? 'APPROVED' : n.virtual ? 'GUARDIAN' : 'GUARDIAN · hold to approve'}</span> : null}
                 {ack != null && a && Date.now() < a.deadline ? <span className="text-amber"> · {ack} ms</span> : null}
               </div>
             </div>

@@ -43,6 +43,7 @@ export async function addVirtual(s: HubSession, count: number) {
     const bus = new HopBus(s.fleet.bus);
     const node = new HLNode(bus, { name: `Light ${String(added).padStart(2, '0')}`, virtual: true });
     bus.hop = () => node.hop;
+    node.autoApprove = s.fleet.autoApprove;
     await node.start(100);
     s.fleet.nodes.push(node);
   }

@@ -63,7 +63,16 @@ export function activeAlert(hub: Hub, now: number): AlertRec | null {
   const list = [...hub.alerts.values()];
   const live = list.filter((a) => a.releasedAt && now < a.deadline + 1500).pop();
   if (live) return live;
-  return list.filter((a) => a.scheduledAt && !a.releasedAt && now < a.deadline).pop() ?? null;
+  return (
+    list
+      .filter((a) => !a.releasedAt && now < a.deadline && (a.scheduledAt || (a.quorum && !a.quorum.failed)))
+      .pop() ?? null
+  );
+}
+
+/** A crowd-quorum command still waiting for its guardians. */
+export function pendingQuorum(a: AlertRec | null) {
+  return a?.quorum && !a.quorum.firedAt && !a.quorum.failed ? a.quorum : null;
 }
 
 export const inZone = (a: AlertRec | null, n: NodeRec) => !a?.zone || a.zone.includes(n.seat);
