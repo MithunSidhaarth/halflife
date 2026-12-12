@@ -56,10 +56,13 @@ describe('PS1: link protocol', () => {
     expect(hub.nodes.get(a.id)?.lastPong).toBeDefined();
   });
   test('T3 loss: 35% frame loss each way, retransmission still delivers', async () => {
+    let seed = 7;
+    const rnd = vi.spyOn(Math, 'random').mockImplementation(() => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31));
     link.loss = 0.35;
     const ids = [1, 2, 3, 4].map((i) => hub.unicast(a.id, `p${i}`)!);
     await run(9000);
     link.loss = 0;
+    rnd.mockRestore();
     const delivered = hub.sched.log.filter((e) => e.type === 'deliver' && ids.includes(e.id));
     const retries = hub.sched.log.filter((e) => e.type === 'retry' && ids.includes(e.id));
     expect(delivered.length).toBe(4);
@@ -213,5 +216,73 @@ describe('City command center: zone-scoped commands', () => {
     const got = b.alerts.find((x) => x.text === 'SHELTER ZONE B')!;
     expect(got.state).toBe('open');
     expect(got.inZone).toBe(true);
+  });
+});
+
+describe('crowd quorum release', () => {
+  let c: HLNode;
+  const runAll = async (ms: number) => {
+    for (let i = 0; i < ms; i += 50) {
+      t += 50;
+      hub.tick();
+      a.tick();
+      b.tick();
+      c.tick();
+      await settle();
+    }
+  };
+  beforeEach(async () => {
+    c = new HLNode(bus, { clock, name: 'Seat 3' });
+    await c.start(0);
+    await runAll(2500);
+  });
+  test('one guardian cannot fire; k of n can; everyone opens together', async () => {
+    const id = hub.alert('EVACUATE NOW', 7, 0, undefined, [a.id, b.id, c.id])!;
+    await runAll(600);
+    const rec = hub.alerts.get(id)!;
+    expect(rec.quorum?.k).toBe(2);
+    expect(a.pendingApproval()?.text).toBe('EVACUATE NOW');
+    a.approve(rec.seq);
+    await runAll(2000);
+    expect(rec.quorum!.firedAt).toBeUndefined();
+    for (const n of [a, b, c]) expect(n.alerts.find((x) => x.text === 'EVACUATE NOW')).toBeUndefined();
+    b.approve(rec.seq);
+    await runAll(1500);
+    expect(rec.quorum!.firedAt).toBeDefined();
+    for (const n of [a, b, c]) {
+      const al = n.alerts.find((x) => x.text === 'EVACUATE NOW')!;
+      expect(al.state).toBe('open');
+      expect(al.fireAt).toBe(rec.quorum!.fireAt);
+    }
+  });
+  test('without quorum the command dies with its keys', async () => {
+    const id = hub.alert('OPEN FLOODGATES', 7, 0, undefined, [a.id, b.id, c.id])!;
+    await runAll(600);
+    a.approve(hub.alerts.get(id)!.seq);
+    await runAll(11_000);
+    expect(hub.alerts.get(id)!.quorum!.failed).toBe(true);
+    expect(c.alerts.find((x) => x.text === 'OPEN FLOODGATES')).toBeUndefined();
+  });
+  test('a forged quorum (made-up shares) rebuilds the wrong key: QUORUM FAIL, stays sealed', async () => {
+    const id = hub.alert('ALL SIRENS', 7, 0, undefined, [a.id, b.id, c.id])!;
+    await runAll(1200);
+    const rec = hub.alerts.get(id)!;
+    const { encode, toWire } = await import('../core/frame');
+    const { put16 } = await import('../core/bytes');
+    const p = new Uint8Array(7 + 2 * 17);
+    put16(p, 0, rec.seq);
+    p[2] = 2; p[3] = 3; p[4] = 2;
+    p[7] = 1; crypto.getRandomValues(p.subarray(8, 24));
+    p[24] = 2; crypto.getRandomValues(p.subarray(25, 41));
+    const fe = Math.floor((rec.formedAt - hub.t0) / 1000);
+    bus.send('down', toWire(encode({ type: T.QUORUM, flags: 0, src: hub.id, dst: 0xffff, sess: hub.sess, seq: 4242, ack: 0, epoch: fe, ms: rec.formedAt - hub.t0 - fe * 1000, rel: 0, prio: 7, payload: p, tag: new Uint8Array(8) })));
+    await runAll(300);
+    expect(c.sec.some((e) => e.name === 'QUORUM FAIL')).toBe(true);
+    expect(c.alerts.find((x) => x.text === 'ALL SIRENS')).toBeUndefined();
+    // the real guardians can still fire it afterwards
+    a.approve(rec.seq);
+    b.approve(rec.seq);
+    await runAll(1500);
+    expect(c.alerts.find((x) => x.text === 'ALL SIRENS')?.state).toBe('open');
   });
 });

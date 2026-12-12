@@ -383,6 +383,32 @@ export const TESTS: TestDef[] = [
     },
   },
   {
+    id: 'X5', group: 'PS4', title: 'Crowd quorum', what: 'A critical command needs 2 of 3 guardian phones. One approval fires nothing; the second fires every light together.',
+    async run(c) {
+      const need = 3 - c.fleet.nodes.filter((n) => !n.muted && !n.isolated && n.state === 'online').length;
+      if (need > 0) await c.fleet.add(need);
+      await wait(1500);
+      const gs = c.fleet.nodes.filter((n) => !n.muted && !n.isolated && n.state === 'online' && c.hub.nodes.get(n.id)?.status === 'online').slice(0, 3);
+      const auto = c.fleet.autoApprove;
+      c.fleet.setAuto(false);
+      const id = c.hub.alert('Quorum drill: sirens', 7, 0, undefined, gs.map((g) => g.id))!;
+      const rec = c.hub.alerts.get(id)!;
+      await until(() => gs.every((g) => g.pendingApproval()), 3000);
+      c.log(`Dealt ${rec.quorum!.n} Shamir shares (k = ${rec.quorum!.k}); the hub erased the key.`);
+      gs[0].approve(rec.seq);
+      await wait(2000);
+      const early = !!rec.quorum!.firedAt || c.fleet.nodes.some((n) => n.alerts.some((a) => a.text === 'Quorum drill: sirens'));
+      c.log(`One guardian approved: ${early ? 'something opened (FAIL)' : 'nothing opens anywhere. A single (or stolen) phone cannot fire.'}`);
+      gs[1].approve(rec.seq);
+      const ok = await until(() => !!rec.quorum!.firedAt, 3000);
+      await wait(1500);
+      const opened = c.fleet.nodes.filter((n) => n.alerts.some((a) => a.text === 'Quorum drill: sirens' && a.state === 'open'));
+      c.log(`Second approval: quorum reached, fire at +${(rec.quorum!.fireAt! - rec.quorum!.firedAt!)} ms. ${opened.length} lights opened it with the same fire instant.`);
+      c.fleet.setAuto(auto);
+      return ok && !early && opened.length >= 2;
+    },
+  },
+  {
     id: 'X4', group: 'PS4', title: 'Break v0, then v2', what: 'Switch to EMBER-0, recover its key from one known message, then show the same attack failing on EMBER-2.',
     async run(c) {
       const text = 'EVACUATE PIER 4. MOVE TO HIGH GROUND NOW.';

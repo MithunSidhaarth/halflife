@@ -43,16 +43,21 @@ export const T = {
   EVICT: 8,
   SEC: 9,
   ROUTE: 10,
+  SHARE: 11,
+  APPROVE: 12,
+  QUORUM: 13,
 } as const;
 export type T = (typeof T)[keyof typeof T];
 
 export const TYPE_NAME: Record<number, string> = {
-  1: 'BEACON', 2: 'JOIN', 3: 'WELCOME', 4: 'DATA', 5: 'ACK', 6: 'HB', 7: 'REKEY', 8: 'EVICT', 9: 'SEC', 10: 'ROUTE',
+  1: 'BEACON', 2: 'JOIN', 3: 'WELCOME', 4: 'DATA', 5: 'ACK', 6: 'HB', 7: 'REKEY', 8: 'EVICT', 9: 'SEC', 10: 'ROUTE', 11: 'SHARE', 12: 'APPROVE', 13: 'QUORUM',
 };
 
 export const F_V2 = 1;
 export const F_RETX = 2;
 export const F_BCAST = 4;
+/** The alert's key also needs the crowd-quorum secret Q. */
+export const F_QUORUM = 8;
 
 export interface Frame {
   type: T;

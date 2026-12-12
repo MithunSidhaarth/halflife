@@ -8,8 +8,9 @@
 import { Scheduler, type Message, type SchedEvent } from '../../core/scheduler';
 import { concat, put16, put32, random, u16 } from '../core/bytes';
 import { v0Xor } from '../core/ember';
-import { ForwardSource, ReverseChain, messageKey } from '../core/chains';
-import { BROADCAST, F_BCAST, F_V2, TYPE_NAME, type Frame } from '../core/frame';
+import { ForwardSource, ReverseChain, messageKey, quorumKey } from '../core/chains';
+import { split } from '../core/shamir';
+import { BROADCAST, F_BCAST, F_QUORUM, F_V2, TYPE_NAME, type Frame } from '../core/frame';
 import type { Bus } from '../net/bus';
 import {
   ACK_TIMEOUT_MS, HB_MS, K, LIFETIME_MS, NODE_TIMEOUT_MS, Observable, S, S_NAME, T, TX_SLOT_MS,
@@ -76,6 +77,19 @@ export interface AlertRec {
   target: number; // nodes expected (online + routed) at release
   repairs: number;
   zone?: number[]; // seats that must act; undefined = whole city
+  quorum?: QuorumRec;
+}
+
+export interface QuorumRec {
+  k: number;
+  n: number;
+  guardians: { id: number; x: number; name: string }[];
+  shares: Map<number, Uint8Array>; // x -> share, as approvals arrive
+  approvals: Map<number, number>; // node id -> ms after the request
+  dealtAt: number;
+  firedAt?: number;
+  fireAt?: number;
+  failed?: boolean;
 }
 
 export interface Heal {
@@ -229,6 +243,17 @@ export class Hub extends Observable {
       }
     }
 
+    for (const rec of this.alerts.values()) {
+      const r = rec as AlertRec & { resendQ?: number };
+      if (r.resendQ && now >= r.resendQ) {
+        r.resendQ = undefined;
+        this.publishQuorum(rec, now);
+      }
+      if (rec.quorum && !rec.quorum.firedAt && !rec.quorum.failed && now >= rec.deadline) {
+        rec.quorum.failed = true;
+        this.event('warn', `"${rec.text}" died: only ${rec.quorum.shares.size} of ${rec.quorum.k} approvals in 10 s. Its keys are gone.`);
+      }
+    }
     this.repair(now);
     this.control(now);
     if (now - this.lastRoutes > 5000) this.sendRoutes();
@@ -391,7 +416,11 @@ export class Hub extends Observable {
   // ------------------------------------------------------------------ public API (composer, judge console)
 
   /** Broadcast an alert to the city. `delayS` > 0 makes it a scheduled broadcast. */
-  alert(text: string, prio: number, delayS = 0, zone?: number[]) {
+  /**
+   * `quorum`: true = crowd-quorum release (k of n guardian phones must approve), or an explicit list of guardian ids.
+   * The hub deals Shamir shares of the release secret Q and erases Q: it cannot fire the command alone.
+   */
+  alert(text: string, prio: number, delayS = 0, zone?: number[], quorum: boolean | number[] = false) {
     const now = this.now();
     const msgId = this.msgId++;
     const id = `A${msgId}`;
@@ -406,6 +435,17 @@ export class Hub extends Observable {
       msgId, text, prio, formedAt: now, deadline: now + LIFETIME_MS, scheduledAt, releaseEpoch: 0, seq: 0, mode: this.mode,
       acks: new Map(), target: 0, repairs: 0, zone: zone?.length ? zone.slice(0, 255) : undefined,
     };
+    if (quorum && this.mode === 'v2') {
+      const pool = [...this.nodes.values()].filter((n) => n.status === 'online' && n.kdev && n.hop < 255);
+      const chosen = Array.isArray(quorum)
+        ? pool.filter((n) => quorum.includes(n.id))
+        : [...pool.filter((n) => !n.virtual), ...pool.filter((n) => n.virtual).sort(() => Math.random() - 0.5)].slice(0, 5);
+      if (chosen.length >= 2) {
+        const n = chosen.length;
+        const k = n >= 5 ? 3 : 2;
+        rec.quorum = { k, n, guardians: chosen.map((g, i) => ({ id: g.id, x: i + 1, name: g.name })), shares: new Map(), approvals: new Map(), dealtAt: 0 };
+      }
+    }
     this.alerts.set(msgId, rec);
     // Scheduled + v2: pre-position the sealed frame now. Nodes hold it and cannot open it until R[release] is disclosed.
     if (scheduledAt > 0 && this.mode === 'v2') {
@@ -517,8 +557,63 @@ export class Hub extends Observable {
     if (rec.mode === 'v0') {
       return { ...hh, flags: hh.flags & ~F_V2, rel: 0, payload: v0Xor(this.gk0, hh.seq, pt), tag: new Uint8Array(8) };
     }
+    if (rec.quorum) {
+      const Q = random(16);
+      const key = quorumKey(this.F(fe), this.rc.at(fe + rel), Q);
+      const f = sealFrame(key, { ...hh, flags: hh.flags | F_QUORUM }, pt);
+      this.deal(rec, f.seq, Q, now);
+      Q.fill(0); // the dealer forgets Q: only k guardians together can rebuild it
+      return f;
+    }
     const key = messageKey(this.F(fe), this.rc.at(fe + rel));
     return sealFrame(key, hh, pt);
+  }
+
+  /** Send each guardian its share of Q, under its own device key. */
+  private deal(rec: AlertRec, alertSeq: number, Q: Uint8Array, now: number) {
+    const q = rec.quorum!;
+    const shares = split(Q, q.k, q.n);
+    q.dealtAt = now;
+    const fe = this.epochAt(rec.formedAt);
+    const text = new TextEncoder().encode(rec.text).subarray(0, 160);
+    for (const g of q.guardians) {
+      const node = this.nodes.get(g.id);
+      if (!node?.kdev) continue;
+      const sh = shares[g.x - 1];
+      const p = new Uint8Array(2 + 1 + 1 + 1 + 16 + text.length);
+      put16(p, 0, alertSeq);
+      p[2] = g.x;
+      p[3] = q.k;
+      p[4] = q.n;
+      p.set(sh.y, 5);
+      p.set(text, 21);
+      const h = this.head(T.SHARE, g.id, now, 0, rec.prio);
+      const f = sealFrame(node.kdev, { ...h, epoch: fe, ms: rec.formedAt - epochStart(fe, this.t0) }, p);
+      const wire = wireOf(f);
+      this.ctrl.set(f.seq, { wire, node: g.id, nextAt: now + 700, until: rec.deadline, label: 'share' });
+      this.tx(f, `share ${g.x}/${q.n} to ${g.name}`);
+      sh.y.fill(0);
+    }
+    this.event('key', `Crowd quorum: "${rec.text}" needs ${q.k} of ${q.n} guardians (${q.guardians.map((g) => g.name).join(', ')}). Hub erased Q: it cannot fire this alone.`);
+  }
+
+  /** Publish the shares collected so far. Once k are out, every node can rebuild Q and open the command. */
+  private publishQuorum(rec: AlertRec, now: number) {
+    const q = rec.quorum!;
+    const list = [...q.shares.entries()];
+    const p = new Uint8Array(2 + 3 + 2 + list.length * 17);
+    put16(p, 0, rec.seq);
+    p[2] = q.k;
+    p[3] = q.n;
+    p[4] = list.length;
+    put16(p, 5, q.fireAt ? q.fireAt - rec.formedAt : 0);
+    list.forEach(([x, y], i) => {
+      p[7 + i * 17] = x;
+      p.set(y, 8 + i * 17);
+    });
+    const fe = this.epochAt(rec.formedAt);
+    const h = this.head(T.QUORUM, BROADCAST, now, 0, rec.prio);
+    this.tx({ ...h, epoch: fe, ms: rec.formedAt - epochStart(fe, this.t0), payload: p, tag: new Uint8Array(8) }, `quorum ${list.length}/${q.k}`);
   }
 
   private transmit(m: Message, now: number) {
@@ -538,8 +633,8 @@ export class Hub extends Observable {
         rec.seq = f.seq;
         rec.releaseEpoch = fe + rel;
         rec.sentAt = now;
-        rec.releasedAt = rec.mode === 'v2' ? epochStart(fe + rel, this.t0) : now;
-        this.tx(f, rec.mode === 'v2' ? `alert, opens at R[${fe + rel}]` : 'alert, EMBER-0');
+        rec.releasedAt = rec.quorum ? undefined : rec.mode === 'v2' ? epochStart(fe + rel, this.t0) : now;
+        this.tx(f, rec.quorum ? `alert, sealed until ${rec.quorum.k} of ${rec.quorum.n} approve` : rec.mode === 'v2' ? `alert, opens at R[${fe + rel}]` : 'alert, EMBER-0');
       }
       this.sched.deliver(m, now);
       return;
@@ -681,6 +776,35 @@ export class Hub extends Observable {
           this.event('ok', `PONG from ${n.name}: "${d.text}". Both directions work.`);
         } else this.event('info', `${n.name} says: "${d.text}" (P${f.prio}).`);
         this.logFrame('rx', wire, `${d.kind === K.PONG ? 'PONG' : 'message'} from ${n.name}`);
+        break;
+      }
+      case T.APPROVE: {
+        const alertSeq = u16(pt, 0);
+        const x = pt[2];
+        const rec = [...this.alerts.values()].find((a) => a.seq === alertSeq && a.quorum);
+        const q = rec?.quorum;
+        const g = q?.guardians.find((gg) => gg.id === n.id);
+        this.ack(n, f.seq, 0, now);
+        if (!rec || !q || !g || g.x !== x) {
+          this.event('bad', `${n.name} sent an approval it was never dealt. Ignored.`);
+          break;
+        }
+        if (now >= rec.deadline) {
+          this.event('warn', `${n.name} approved "${rec.text}" too late: the command already died.`);
+          break;
+        }
+        if (q.shares.has(x)) break;
+        q.shares.set(x, pt.slice(3, 19));
+        q.approvals.set(n.id, now - q.dealtAt);
+        if (q.shares.size >= q.k && !q.firedAt) {
+          q.firedAt = now;
+          // everyone fires together at the same hub-clock instant, and not before R[release] is public
+          q.fireAt = Math.max(now + 700, epochStart(rec.releaseEpoch, this.t0) + 150);
+          rec.releasedAt = q.fireAt;
+          this.event('ok', `Quorum reached: ${q.shares.size} of ${q.n} approved "${rec.text}". Every light fires at +${q.fireAt - now} ms.`);
+          (rec as AlertRec & { resendQ?: number }).resendQ = now + 350;
+        } else if (!q.firedAt) this.event('info', `${n.name} approved "${rec.text}" (${q.shares.size}/${q.k}).`);
+        this.publishQuorum(rec, now);
         break;
       }
       case T.SEC: {

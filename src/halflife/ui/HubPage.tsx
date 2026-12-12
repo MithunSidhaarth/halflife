@@ -9,8 +9,9 @@ import { City } from './City';
 import { TESTS, type TestResult } from './judge';
 import { PRIO_COLOR, joinUrl, startHub, useLive, useNow, isLocal, type HubSession } from './session';
 
-const PRESETS = [
-  { text: 'EVACUATE PIER 4. MOVE TO HIGH GROUND.', prio: 7, delay: 0, tag: 'P7 now' },
+const PRESETS: { text: string; prio: number; delay: number; tag: string; quorum?: boolean }[] = [
+  { text: 'EVACUATE PIER 4. MOVE TO HIGH GROUND.', prio: 7, delay: 0, tag: 'P7 · crowd quorum', quorum: true },
+  { text: 'Flood watch on the river front.', prio: 6, delay: 0, tag: 'P6 now' },
   { text: 'Curfew begins. Stay indoors.', prio: 6, delay: 5, tag: 'P6 in 5 s' },
   { text: 'Water main burst on 5th St.', prio: 4, delay: 0, tag: 'P4 now' },
   { text: 'Bus 21 running 4 min late.', prio: 1, delay: 0, tag: 'P1 now' },
@@ -38,8 +39,9 @@ function Hub({ s }: { s: HubSession }) {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
       if (e.key === 'j') setJudge((v) => !v);
-      if (e.key === '1') hub.alert(PRESETS[0].text, 7);
-      if (e.key === '2') hub.alert(PRESETS[1].text, 6, 5);
+      if (e.key === '1') hub.alert(PRESETS[0].text, 7, 0, undefined, true);
+      if (e.key === '2') hub.alert(PRESETS[2].text, 6, 5);
+      if (e.key === '3') hub.alert('Siren test. No action needed.', 7);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -131,6 +133,7 @@ function CityHud({ s }: { s: HubSession }) {
         <Stat big={m.unreachable} label="dark" tone={m.unreachable ? 'warn' : undefined} />
         {m.evicted > 0 && <Stat big={m.evicted} label="evicted" tone="bad" />}
       </div>
+      <QuorumHud s={s} />
       <AnimatePresence>
         {live && (
           <motion.div
@@ -152,6 +155,43 @@ function CityHud({ s }: { s: HubSession }) {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function QuorumHud({ s }: { s: HubSession }) {
+  const now = useNow(20);
+  const rec = [...s.hub.alerts.values()].filter((a) => a.quorum && now < a.deadline + 2500).pop();
+  if (!rec?.quorum) return null;
+  const q = rec.quorum;
+  const fired = !!q.firedAt;
+  const dead = !fired && now >= rec.deadline;
+  return (
+    <motion.div
+      key={rec.msgId}
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={`mt-2 w-[520px] rounded-xl px-4 py-3 ring-1 backdrop-blur ${fired ? 'bg-[#FF5A3D]/15 ring-[#FF5A3D]/60' : dead ? 'bg-ink/70 ring-line' : 'bg-[#071520]/80 ring-sky/50'}`}
+    >
+      <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+        <span className={fired ? 'text-[#FF8A6E]' : dead ? 'text-mute' : 'text-sky'}>
+          {fired ? 'quorum reached · sirens firing' : dead ? 'no quorum · command died, keys erased' : `crowd quorum · ${q.k} of ${q.n} needed`}
+        </span>
+        <span className="ml-auto tabular text-soft">{dead ? '' : fired ? '' : `${Math.max(0, (rec.deadline - now) / 1000).toFixed(1)} s`}</span>
+      </div>
+      <div className="mt-1.5 font-display text-[20px] font-semibold leading-tight">{rec.text}</div>
+      <div className="mt-3 flex gap-1.5">
+        {q.guardians.map((g) => {
+          const ok = q.approvals.has(g.id);
+          return (
+            <div key={g.id} className={`flex-1 rounded-lg px-2 py-1.5 ring-1 transition ${ok ? 'bg-sky/20 ring-sky' : 'bg-card ring-line'}`}>
+              <div className="truncate text-[11.5px] font-medium">{g.name}</div>
+              <div className="font-mono text-[10px] text-soft">{ok ? `✓ ${(q.approvals.get(g.id)! / 1000).toFixed(1)} s` : 'holding…'}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 font-mono text-[10px] text-mute">Shamir {q.k}-of-{q.n} over GF(256) · hub erased the key after dealing · shares die with the 10 s window</div>
+    </motion.div>
   );
 }
 
@@ -266,8 +306,8 @@ function Composer({ s }: { s: HubSession }) {
         {PRESETS.map((p) => (
           <button
             key={p.text}
-            onClick={() => s.hub.alert(p.text, p.prio, p.delay)}
-            className="group rounded-xl bg-card px-3 py-2.5 text-left ring-1 ring-line transition hover:ring-soft active:scale-[0.98]"
+            onClick={() => s.hub.alert(p.text, p.prio, p.delay, undefined, !!p.quorum)}
+            className={`group rounded-xl px-3 py-2.5 text-left ring-1 transition active:scale-[0.98] ${p.quorum ? 'col-span-2 bg-[#FF5A3D]/10 ring-[#FF5A3D]/40 hover:ring-[#FF5A3D]' : 'bg-card ring-line hover:ring-soft'}`}
           >
             <div className="flex items-center gap-1.5 font-mono text-[10px] text-soft">
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: PRIO_COLOR(p.prio) }} />
@@ -360,6 +400,7 @@ function Resilience({ s }: { s: HubSession }) {
         <div className="flex gap-1.5">
           <Btn onClick={() => void s.fleet.add(8)}>+8 lights</Btn>
           <Btn onClick={() => s.fleet.reviveAll()}>Revive</Btn>
+          <Btn onClick={() => s.fleet.setAuto(!s.fleet.autoApprove)}>{s.fleet.autoApprove ? 'Virtual guardians: auto' : 'Virtual guardians: off'}</Btn>
         </div>
       }
     >

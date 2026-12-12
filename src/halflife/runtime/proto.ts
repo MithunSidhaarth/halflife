@@ -108,10 +108,11 @@ export const S = {
   DOWNGRADE: 7,
   HUB_LOST: 8,
   RECONNECTED: 9,
+  QUORUM_FAIL: 10,
 } as const;
 export type S = (typeof S)[keyof typeof S];
 export const S_NAME: Record<number, string> = {
-  1: 'DUPLICATE', 2: 'KEY ERASED', 3: 'TAG FAIL', 4: 'EXPIRED', 5: 'LATE KEY', 6: 'NO KEY', 7: 'DOWNGRADE', 8: 'HUB LOST', 9: 'RECONNECTED',
+  1: 'DUPLICATE', 2: 'KEY ERASED', 3: 'TAG FAIL', 4: 'EXPIRED', 5: 'LATE KEY', 6: 'NO KEY', 7: 'DOWNGRADE', 8: 'HUB LOST', 9: 'RECONNECTED', 10: 'QUORUM FAIL',
 };
 
 export const hex4 = (n: number) => n.toString(16).toUpperCase().padStart(4, '0');

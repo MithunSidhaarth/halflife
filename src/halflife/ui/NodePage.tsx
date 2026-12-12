@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { KEEP_EPOCHS } from '../core/chains';
-import { HLNode, type Alert } from '../runtime/node';
+import { HLNode, type Alert, type GuardianReq, type QuorumState } from '../runtime/node';
 import { hex4 } from '../runtime/proto';
 import { enc } from '../core/bytes';
+import { siren, unlockAudio } from './siren';
 import { PRIO_COLOR, netBus, roomCode, useLive, useNow } from './session';
 
 let node: HLNode | null = null;
@@ -16,6 +17,7 @@ export default function NodePage() {
   }, []);
 
   async function start() {
+    unlockAudio();
     localStorage.setItem('hl-name', name);
     try {
       await (navigator as Navigator & { wakeLock?: { request: (t: string) => Promise<unknown> } }).wakeLock?.request('screen');
@@ -83,9 +85,19 @@ function Light({ n }: { n: HLNode }) {
       }
     }
   }, [n.sec.length, lastSec, n.sec]);
+  // Phones become the sirens: P6+ commands in your zone wail together at the hub's fire instant.
+  const fired = useRef(new Set<number>());
   useEffect(() => {
-    if (cur?.state === 'open' && now - (cur.openedAt ?? 0) < 120) navigator.vibrate?.(cur.prio >= 6 ? [120, 60, 120] : 60);
-  }, [cur?.msgId, cur?.state]); // eslint-disable-line
+    if (!cur || cur.state !== 'open' || cur.inZone === false || cur.prio < 6 || !cur.fireAt) return;
+    const key = cur.msgId * 2 + (cur.replayed ? 1 : 0);
+    if (fired.current.has(key) && !cur.v0) return;
+    fired.current.add(key);
+    const local = cur.fireAt - n.offset;
+    if (local > Date.now() - 1500) siren(Math.max(Date.now(), local));
+  }, [cur?.msgId, cur?.state, cur?.replayed, cur?.receivedAt]); // eslint-disable-line
+  const fireLocal = cur?.fireAt ? cur.fireAt - n.offset : 0;
+  const sirenOn = !!cur && cur.state === 'open' && cur.prio >= 6 && cur.inZone !== false && now >= fireLocal && now < fireLocal + 3600;
+  const guard = n.pendingApproval();
 
   if (n.state === 'evicted') {
     return (
@@ -118,6 +130,8 @@ function Light({ n }: { n: HLNode }) {
         style={{ background: `radial-gradient(circle, ${cur?.state === 'sealed' ? '#5CC8FF' : color} 0%, ${cur?.state === 'sealed' ? 'rgba(92,200,255,0.15)' : hexA(color, 0.22)} 38%, transparent 70%)` }}
       />
       {dim && <div className="flicker-dim pointer-events-none absolute inset-0 bg-black/40" />}
+      {sirenOn && <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: Math.floor(now / 125) % 2 ? color : 'transparent', opacity: 0.85, mixBlendMode: 'screen' }} />}
+      <AnimatePresence>{guard && <Guardian key={guard.alertSeq} n={n} g={guard} hn={hn} />}</AnimatePresence>
 
       {/* status bar */}
       <div className="relative z-10 flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),16px)] font-mono text-[11px] text-soft">
@@ -133,7 +147,7 @@ function Light({ n }: { n: HLNode }) {
       <div className="relative z-10 flex min-h-[calc(100svh-180px)] flex-col items-center justify-center px-7 text-center">
         <AnimatePresence mode="wait">
           {cur?.state === 'sealed' ? (
-            <Sealed key={'s' + cur.msgId} a={cur} hn={hn} />
+            <Sealed key={'s' + cur.msgId} a={cur} hn={hn} q={cur.quorum ? n.quorum.get(-cur.msgId) : undefined} />
           ) : cur?.state === 'open' ? (
             <Open key={'o' + cur.msgId + (cur.replayed ? 'r' : '')} a={cur} hn={hn} color={color} life={life} />
           ) : (
@@ -194,8 +208,24 @@ function Idle({ n, dim, isolated }: { n: HLNode; dim: boolean; isolated: boolean
   );
 }
 
-function Sealed({ a, hn }: { a: Alert; hn: number }) {
+function Sealed({ a, hn, q }: { a: Alert; hn: number; q?: QuorumState }) {
   const left = Math.max(0, (a.releaseAt - hn) / 1000);
+  if (a.quorum)
+    return (
+      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.04 }} className="w-full">
+        <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-sky">sealed · waiting for the crowd</div>
+        <div className="mt-5 font-display text-[88px] font-bold leading-none tabular">
+          {q?.m ?? 0}<span className="text-soft">/{q?.k || '?'}</span>
+        </div>
+        <div className="mt-1 text-[13px] text-soft">guardians have approved. No single phone, and not the hub, can open this alone.</div>
+        <div className="mx-auto mt-5 flex max-w-[260px] justify-center gap-2">
+          {Array.from({ length: q?.n || 5 }, (_, i) => (
+            <div key={i} className="h-2 flex-1 rounded-full" style={{ background: i < (q?.m ?? 0) ? '#5CC8FF' : 'rgba(92,200,255,0.18)' }} />
+          ))}
+        </div>
+        <div className="mt-3 font-mono text-[11px] text-soft tabular">{((a.deadline - hn) / 1000).toFixed(1)} s before its keys are erased</div>
+      </motion.div>
+    );
   return (
     <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.04 }} className="w-full">
       <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-sky">sealed · key not yet born</div>
@@ -224,7 +254,7 @@ function Open({ a, hn, color, life }: { a: Alert; hn: number; color: string; lif
   return (
     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, filter: 'blur(8px)' }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} className="w-full">
       <div className="font-mono text-[11px] uppercase tracking-[0.22em]" style={{ color: dead ? '#6B7380' : 'rgba(242,238,230,0.78)' }}>
-        {a.inZone === false && !dead ? 'received · not your zone' : a.v0 ? (a.replayed ? 'EMBER-0 · replay accepted' : 'EMBER-0 · no tag, no window') : dead ? 'key erased' : `P${a.prio} · opened ${Math.max(0, ((a.openedAt ?? 0) - (a.releaseAt - n0(hn, a))) / 1000).toFixed(2)} s after release`}
+        {a.inZone === false && !dead ? 'received · not your zone' : a.quorum && !dead ? 'P7 · fired by crowd quorum' : a.v0 ? (a.replayed ? 'EMBER-0 · replay accepted' : 'EMBER-0 · no tag, no window') : dead ? 'key erased' : `P${a.prio} · opened ${Math.max(0, ((a.openedAt ?? 0) - (a.releaseAt - n0(hn, a))) / 1000).toFixed(2)} s after release`}
       </div>
       <div className={`mt-4 font-display font-bold leading-[0.98] tracking-tight transition-all duration-700 ${dead ? 'text-mute blur-[1px]' : ''}`} style={{ fontSize: a.inZone === false ? 26 : a.text.length > 34 ? 38 : 50, textShadow: '0 2px 30px rgba(0,0,0,0.35)' }}>
         {a.text}
@@ -271,5 +301,68 @@ function KeySlots({ held, epoch }: { held: number[]; epoch: number }) {
       </div>
       <div className="mt-1 text-right font-mono text-[9px] text-mute">F[{epoch}] {hex4(epoch & 0xffff)}</div>
     </div>
+  );
+}
+
+function Guardian({ n, g, hn }: { n: HLNode; g: GuardianReq; hn: number }) {
+  const [hold, setHold] = useState(0);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const q = n.quorum.get(g.alertSeq);
+  const left = Math.max(0, (g.deadline - hn) / 1000);
+  const start = () => {
+    if (g.approved || timer.current) return;
+    const t0 = Date.now();
+    navigator.vibrate?.(15);
+    timer.current = setInterval(() => {
+      const p = Math.min(1, (Date.now() - t0) / 700);
+      setHold(p);
+      if (p >= 1) {
+        stop();
+        n.approve(g.alertSeq);
+        navigator.vibrate?.([30, 40, 30]);
+      }
+    }, 16);
+  };
+  const stop = () => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+    setHold((h) => (h >= 1 ? 1 : 0));
+  };
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 30 }}
+      className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#071520]/95 px-7 text-center backdrop-blur"
+    >
+      <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-sky">guardian request · share {g.x} of {g.n}</div>
+      <div className="mt-4 font-display text-[34px] font-bold leading-[1.02]">{g.text}</div>
+      <p className="mt-3 max-w-[300px] text-[14px] text-soft">
+        {g.k} of {g.n} guardians must approve within <span className="tabular text-paper">{left.toFixed(1)} s</span> or the command dies with its keys.
+      </p>
+      <div className="mt-6 flex gap-2">
+        {Array.from({ length: g.n }, (_, i) => (
+          <div key={i} className="h-2 w-8 rounded-full" style={{ background: i < (q?.m ?? 0) ? '#5CC8FF' : 'rgba(92,200,255,0.2)' }} />
+        ))}
+      </div>
+      {g.approved ? (
+        <div className="mt-10 font-display text-[20px] font-semibold text-sky">Your share is in. {q?.m ?? 1}/{g.k}</div>
+      ) : (
+        <button
+          onPointerDown={start}
+          onPointerUp={stop}
+          onPointerLeave={stop}
+          onContextMenu={(e) => e.preventDefault()}
+          className="relative mt-10 grid h-40 w-40 select-none place-items-center rounded-full bg-sky/10 ring-1 ring-sky/50 active:scale-95"
+          style={{ WebkitUserSelect: 'none', touchAction: 'none' }}
+        >
+          <svg className="absolute inset-0 -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="47" fill="none" stroke="#5CC8FF" strokeWidth="3" strokeDasharray={`${hold * 295} 295`} strokeLinecap="round" />
+          </svg>
+          <span className="font-display text-[17px] font-semibold">Hold to approve</span>
+        </button>
+      )}
+      <p className="mt-6 max-w-[280px] text-[11px] text-mute">Your phone holds one Shamir share of the key. The hub erased the key itself.</p>
+    </motion.div>
   );
 }
