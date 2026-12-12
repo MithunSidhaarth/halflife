@@ -171,3 +171,7 @@ canvas { touch-action: pan-y; }
 @keyframes pring { from { transform: scale(1); opacity: 0.8 } to { transform: scale(3); opacity: 0 } }
 .panel-x { transition: border-color 0.3s, box-shadow 0.4s, transform 0.4s; }
 .panel-x:hover { border-color: #3a414d; box-shadow: 0 30px 60px -40px rgba(92, 200, 255, 0.35); }
+
+/* HALF-LIFE */
+@keyframes flickerDim { 0%,100% { opacity: .55 } 7% { opacity: .2 } 9% { opacity: .6 } 52% { opacity: .45 } 54% { opacity: .15 } 56% { opacity: .5 } }
+.flicker-dim { animation: flickerDim 2.6s infinite; }
