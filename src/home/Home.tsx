@@ -99,7 +99,7 @@ function Hero() {
               : 'inset 0 0 0 0 transparent',
         }}
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%] bg-gradient-to-t from-ink via-ink/75 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-ink via-ink/55 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-ink/80 to-transparent" />
 
       {/* masthead */}
@@ -147,7 +147,7 @@ function Hero() {
               <Magnetic><a href="#enter" className="btn-ghost">Live demo ↓</a></Magnetic>
             </div>
             <div className="border-t border-line/70 pt-4 font-mono text-[10px] text-mute">
-              Click the city to replay the captured command. Drag to look around.
+              Click anywhere in the city to replay the captured command.
             </div>
           </motion.div>
         </div>
