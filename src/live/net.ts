@@ -77,4 +77,7 @@ export const fetchFleet = () =>
     get<DeviceRow[]>('lastcall_devices?select=*&order=last_seen.desc&limit=200'),
     get<MessageRow[]>('lastcall_messages?select=*&order=received_at.desc&limit=150'),
     get<DropRow[]>('lastcall_drops?select=*&order=received_at.desc&limit=100'),
-  ]).then(([devices, messages, drops]) => ({ devices, messages, drops }));
+    // Separate feeds so a busy virtual fleet can't push a phone's messages off the screen.
+    get<MessageRow[]>('lastcall_messages?select=*&device_id=like.dev-*&order=received_at.desc&limit=40'),
+    get<MessageRow[]>('lastcall_messages?select=*&priority=gte.5&order=received_at.desc&limit=40'),
+  ]).then(([devices, messages, drops, phones, urgent]) => ({ devices, messages, drops, phones, urgent }));

@@ -40,7 +40,8 @@ function spawnVirtual(n: number, start: number) {
 }
 
 export default function Hub() {
-  const [data, setData] = useState<{ devices: DeviceRow[]; messages: MessageRow[]; drops: DropRow[] } | null>(null);
+  const [data, setData] = useState<{ devices: DeviceRow[]; messages: MessageRow[]; drops: DropRow[]; phones: MessageRow[]; urgent: MessageRow[] } | null>(null);
+  const [feed, setFeed] = useState<'phones' | 'urgent' | 'all'>('phones');
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const virtual = useRef<DeviceEngine[]>([]);
@@ -141,13 +142,20 @@ export default function Hub() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Spotlight className="min-w-0 rounded-2xl border border-line bg-panel p-5">
-          <Title text="Arrivals" right="what actually reached the hub" />
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-mute">Arrivals · what actually reached the hub</span>
+            <div className="flex overflow-hidden rounded-md border border-line font-mono text-[11px]">
+              {([['phones', `phones (${data?.phones.length ?? 0})`], ['urgent', 'P5+'], ['all', 'everything']] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setFeed(k)} className={clsx('px-2.5 py-1', feed === k ? 'bg-paper text-ink' : 'text-soft hover:text-paper')}>{l}</button>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-[2.5rem_6rem_1fr_4.5rem_3rem] gap-x-3 border-b border-line pb-2 font-mono text-[9px] uppercase tracking-[0.16em] text-mute">
             <span>pri</span><span>device</span><span>message</span><span className="text-right">age sent</span><span className="text-right">tries</span>
           </div>
           <ol className="max-h-[560px] overflow-hidden">
             <AnimatePresence initial={false}>
-              {msgs.slice(0, 40).map((m) => {
+              {(feed === 'phones' ? data?.phones ?? [] : feed === 'urgent' ? data?.urgent ?? [] : msgs).slice(0, 40).map((m) => {
                 const age = t(m.sent_at) - t(m.formed_at);
                 const name = devices.find((d) => d.device_id === m.device_id)?.name ?? m.device_id;
                 return (
@@ -162,6 +170,11 @@ export default function Hub() {
               })}
             </AnimatePresence>
           </ol>
+          {feed === 'phones' && (data?.phones.length ?? 0) === 0 && (
+            <div className="mt-3 rounded-lg border border-dashed border-line p-4 text-[12px] text-soft">
+              No phone messages yet. Open this site with <span className="font-mono text-paper">?mode=device</span> on a phone and tap a button.
+            </div>
+          )}
         </Spotlight>
 
         <Spotlight className="min-w-0 rounded-2xl border border-line bg-panel p-5">
