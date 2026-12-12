@@ -41,33 +41,6 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
   );
 }
 
-/** A soft ember cursor that swells over anything clickable. Desktop only. */
-export function Cursor() {
-  const x = useMotionValue(-100);
-  const y = useMotionValue(-100);
-  const sx = useSpring(x, { stiffness: 500, damping: 40, mass: 0.4 });
-  const sy = useSpring(y, { stiffness: 500, damping: 40, mass: 0.4 });
-  const scale = useSpring(1, { stiffness: 400, damping: 28 });
-  useEffect(() => {
-    if (!fine()) return;
-    const move = (e: PointerEvent) => {
-      x.set(e.clientX); y.set(e.clientY);
-      const el = e.target as HTMLElement;
-      scale.set(el.closest('a,button,[role=button],input,canvas') ? 2.4 : 1);
-    };
-    window.addEventListener('pointermove', move);
-    return () => window.removeEventListener('pointermove', move);
-  }, [x, y, scale]);
-  if (!fine()) return null;
-  return (
-    <motion.div
-      aria-hidden
-      className="pointer-events-none fixed left-0 top-0 z-[90] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber mix-blend-difference"
-      style={{ x: sx, y: sy, scale }}
-    />
-  );
-}
-
 /** Spotlight that follows the pointer inside a card. */
 export function Spotlight({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);

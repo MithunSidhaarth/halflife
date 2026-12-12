@@ -11,7 +11,7 @@ import { Proof } from './ui/Proof';
 import { Rules } from './ui/Rules';
 import { s2 } from './ui/lib';
 import { Hero } from './hero/Hero';
-import { Cursor, Marquee, Reveal } from './hero/fx';
+import { Marquee, Reveal } from './hero/fx';
 
 type View = string; // scenario key | 'duel' | 'proof'
 
@@ -62,7 +62,6 @@ export default function App() {
   return (
     <div className="mx-auto max-w-[1480px] px-5 pb-24 md:px-10">
       <Hero />
-      <Cursor />
       <Marquee />
 
       <div id="lab" className="scroll-mt-4 pt-20 md:pt-28">
