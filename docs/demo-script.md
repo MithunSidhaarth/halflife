@@ -8,7 +8,7 @@ One speaker drives the app, the other talks. Times are cumulative. Lines in quot
 
 - App open full screen, story mode reset, clock at 0. Deck open on slide 1 in another tab.
 - Run Test 4 and Test 5 once privately so nothing loads for the first time on stage.
-- Fill the bracketed numbers on deck slides 8 and 11 from the app's duel and proof drawer.
+- Fill the bracketed numbers on deck slide 8 from the app's duel and proof drawer.
 - Fallback: if the app freezes, switch to the deck (slides 6 to 9 cover the same ground) or play the video.
 
 ## 0:00 to 0:20 · The hook (deck slides 1 and 2)
@@ -37,11 +37,11 @@ Open the FIFO vs Lastcall duel and press play.
 
 Click any sent message to open the Why panel. "Every decision comes with a reason: its rank, its deadline, the rule that applied."
 
-Open the proof drawer. "Four invariants checked on every tick: never late, never early, retries never extend life, never over capacity. All five sponsor scenarios pass, and the C port is fuzzed against the same rules."
+Open the proof drawer. "Four invariants checked on every tick: never late, never early, retries never extend life, never over capacity. All five sponsor scenarios pass, and the core survives a fuzz run of 200,000 random events."
 
 ## 2:40 to 3:00 · Close (deck slide 13)
 
-"One pure core, running in the browser, in the tests and as dependency-free C for a microcontroller. Next stop is a real radio and an ESP32. Lastcall: nothing important dies in the queue."
+"One pure core, driving the app, the tests and the fuzzer. Next stop is a C port, a real radio and an ESP32. Lastcall: nothing important dies in the queue."
 
 Leave slide 13 up for questions.
 
@@ -50,5 +50,5 @@ Leave slide 13 up for questions.
 - **Why not just earliest-deadline-first?** Priority is a sponsor rule, so it ranks first. Deadline breaks ties, which is where EDF helps.
 - **Can low priority starve?** There's an optional aging toggle. It's off for Test 1 so priority order is pure.
 - **What happens on a failed send?** Only the next retry time moves, clamped to the deadline. The 10-second life never resets.
-- **Will it fit on a device?** The C port uses fixed arrays and no malloc.
+- **Will it fit on a device?** The core has no timers or I/O, so a fixed-memory C port with no malloc is our next step.
 - **Is it deterministic?** Yes. The clock is injected, so any run can be replayed tick by tick.

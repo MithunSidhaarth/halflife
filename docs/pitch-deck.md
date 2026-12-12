@@ -3,7 +3,7 @@
 - Deck: https://claude.ai/artifact/SEXLE3Tk9BPBrZR3Wbhyzi
 - Demo script doc: https://claude.ai/artifact/1tKKNN3gnYTC4vVHyV16Ro
 
-Placeholders still to fill before presenting: [__] on slides 8 and 11, [app URL] and [team name] on slide 13.
+Placeholders still to fill before presenting: [__] on slide 8, [app URL] and [team name] on slide 13.
 
 ## Slide text
 
@@ -77,7 +77,7 @@ eligible
 (m) = now < m.formed + 10 s  ∧  now ≥ m.scheduledAt  ∧  now ≥ m.nextRetry
 rank
 (m) = ( −m.priority, m.deadline, m.formed, m.id )
-Same core drives the app, the tests and the C port
+Same core drives the app and the tests
 05
 
 > Notes: Walk the four steps left to right. Purge first, so nothing expired can ever be picked. Then the gate, which is three sponsor rules as one boolean. Only then ranking. The last card is the subtle one: a retry pushes the next attempt back, clamped to the deadline, but never extends the message's life. The two lines at the bottom are the entire policy, and they are deterministic: same inputs, same order, every time.
@@ -100,7 +100,7 @@ Each test runs on a deterministic clock, so it replays the same way every time
 Test 04, up close
 High priority doesn’t mean early.
 [timeline diagram]
-The gate runs before the ranking, so p9 can’t jump its schedule. Lower priorities use the idle link meanwhile. Nothing is wasted, nothing is early.
+The gate runs before the ranking, so p7 can’t jump its schedule. Lower priorities use the idle link meanwhile. Nothing is wasted, nothing is early.
 Illustrative run at 0.5 s per send slot
 07
 
@@ -134,7 +134,7 @@ Every decision comes with a reason you can read.
 highest priority among 4 eligible
 14:00:02.000  SEND   #02 HB p1
 tie on p1, nearest deadline wins
-14:00:02.500  HOLD   #11 SYNC p9    locked until 14:00:05.000
+14:00:02.500  HOLD   #11 SYNC p7    locked until 14:00:05.000
 14:00:10.400  DROP   #01 HB p1
 expired: formed 14:00:00.400 + 10 s
 14:00:11.000  EVICT  #09 HB p1
@@ -147,7 +147,7 @@ Example of the app’s decision log format
 
 ### 10. arch
 Architecture
-One pure core. Three ways to run it.
+One pure core. Everything else reads it.
 CORE
 Scheduler in TypeScript
 No timers, no I/O. The clock is passed in, so every run is replayable and every test is exact.
@@ -156,12 +156,12 @@ WEB APP
 React, Vite, Framer Motion. Fuse timeline, test buttons, duel, Why panel. Installs on Android as a PWA.
 TEST SUITE
 The five sponsor scenarios plus invariant checks on every tick.
-C99 PORT
-Fixed-size arrays, no malloc. Built with gcc and fuzzed against the same invariants.
+FUZZER
+200,000 random events thrown at the core, invariants asserted after every tick.
 Repo: github.com/MithunSidhaarth/lastcall
 10
 
-> Notes: The core is pure: give it the time, it gives you decisions. That one choice makes everything else easy. The app animates the decisions, the tests assert on them, and the C port shows it fits on a microcontroller: fixed memory, no allocation. Same policy, same invariants, three runtimes.
+> Notes: The core is pure: give it the time, it gives you decisions. That one choice makes everything else easy. The app animates the decisions, the tests assert on them, and the fuzzer hammers them with random traffic. Because there are no timers or I/O inside, the same policy ports cleanly to C for a microcontroller, which is our next step.
 
 ### 11. proof
 Proof, not promises
@@ -176,12 +176,12 @@ NEVER OVER
 The queue never holds more than its capacity.
 5 / 5
 sponsor scenarios passing [confirm]
-[__]
-randomized events fuzzed, zero violations
+200k
+random events fuzzed against the invariants
 Test output in the app’s proof drawer and the repo
 11
 
-> Notes: The sponsor's rules become four invariants. They're asserted after every single tick, in the tests and in a randomized fuzz run of the C port. Open the proof drawer in the app to show the live test results. Fill the bracketed figures from the latest test run before presenting.
+> Notes: The sponsor's rules become four invariants. They're asserted after every single tick, in the scenario tests and in a fuzz run of 200,000 random events. Open the proof drawer in the app to show the live test results, and confirm the 5 of 5 before presenting.
 
 ### 12. next
 What’s next
@@ -191,7 +191,7 @@ Under a flaky radio
 Put the scheduler above an ACK-and-retransmit link, so lost packets feed real retries.
 02 · ON DEVICE
 Flash it to an ESP32
-The C99 port already avoids malloc; next is a hardware run with a real clock.
+Port the pure core to dependency-free C99, no malloc, and run it on hardware with a real clock.
 03 · SMARTER WINDOWS
 Predict the next window
 Learn when the link tends to open, and hold low-value traffic for it to save power.
@@ -208,4 +208,4 @@ Live demo: [app URL]
 Code: github.com/MithunSidhaarth/lastcall
 Team: [team name]
 
-> Notes: End on the line, then go straight to questions. Leave this slide up during Q and A so the links stay visible. Likely questions: why not earliest-deadline-first alone (priority is a sponsor rule, so it ranks first and deadline breaks ties); what about starvation (there's an optional aging toggle, off for Test 1 so priority order is pure); how big is it on a microcontroller (fixed arrays, no allocation).
+> Notes: End on the line, then go straight to questions. Leave this slide up during Q and A so the links stay visible. Likely questions: why not earliest-deadline-first alone (priority is a sponsor rule, so it ranks first and deadline breaks ties); what about starvation (there's an optional aging toggle, off for Test 1 so priority order is pure); will it run on a microcontroller (the core has no timers or I/O, so a fixed-memory C port is the next step).
