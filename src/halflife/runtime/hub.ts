@@ -42,6 +42,7 @@ export interface NodeRec {
 }
 
 export interface FrameLog {
+  n: number; // monotonic counter, survives the ring buffer
   t: number;
   dir: 'tx' | 'rx';
   type: string;
@@ -149,6 +150,7 @@ export class Hub extends Observable {
   private timer: ReturnType<typeof setInterval> | null = null;
   private off: () => void = () => {};
   epoch = 0;
+  frameCount = 0;
 
   readonly bus: Bus;
   readonly clock: () => number;
@@ -608,7 +610,7 @@ export class Hub extends Observable {
     const f = parse(wire);
     const raw = typeof f === 'string' ? null : wire;
     this.frames.push({
-      t: this.now(), dir, wire, raw, note,
+      n: ++this.frameCount, t: this.now(), dir, wire, raw, note,
       type: typeof f === 'string' ? `BAD(${f})` : TYPE_NAME[f.type] ?? '?',
       src: typeof f === 'string' ? 0 : f.src, dst: typeof f === 'string' ? 0 : f.dst, seq: typeof f === 'string' ? 0 : f.seq,
     });

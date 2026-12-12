@@ -99,7 +99,8 @@ function Light({ n }: { n: HLNode }) {
 
   const dim = n.state === 'hub-lost' || n.state === 'searching' || n.state === 'joining';
   const isolated = n.state === 'online' && n.hop === 255;
-  const color = cur ? (cur.v0 ? '#FF3B5C' : PRIO_COLOR(cur.prio)) : '#FF9F43';
+  const calm = cur?.state === 'open' && cur.inZone === false;
+  const color = cur ? (cur.v0 ? '#FF3B5C' : calm ? '#5CC8FF' : PRIO_COLOR(cur.prio)) : '#FF9F43';
   const life = cur ? Math.max(0, Math.min(1, (cur.deadline - hn) / 10_000)) : 0;
   const breathe = 0.85 + 0.15 * Math.sin(now / 900);
 
@@ -109,8 +110,8 @@ function Light({ n }: { n: HLNode }) {
       <motion.div
         className="pointer-events-none absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 rounded-full"
         animate={{
-          width: cur?.state === 'open' ? '230vmax' : '120vmin',
-          height: cur?.state === 'open' ? '230vmax' : '120vmin',
+          width: cur?.state === 'open' && !calm ? '230vmax' : '120vmin',
+          height: cur?.state === 'open' && !calm ? '230vmax' : '120vmin',
           opacity: dim ? 0.18 : cur?.state === 'open' ? 0.35 + 0.65 * life : cur?.state === 'sealed' ? 0.4 : 0.55 * breathe,
         }}
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
@@ -222,12 +223,13 @@ function Open({ a, hn, color, life }: { a: Alert; hn: number; color: string; lif
   const dead = hn >= a.deadline;
   return (
     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, filter: 'blur(8px)' }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} className="w-full">
-      <div className="font-mono text-[11px] uppercase tracking-[0.22em]" style={{ color: dead ? '#6B7380' : color }}>
-        {a.v0 ? (a.replayed ? 'EMBER-0 · replay accepted' : 'EMBER-0 · no tag, no window') : dead ? 'key erased' : `P${a.prio} · opened ${Math.max(0, ((a.openedAt ?? 0) - (a.releaseAt - n0(hn, a))) / 1000).toFixed(2)} s after release`}
+      <div className="font-mono text-[11px] uppercase tracking-[0.22em]" style={{ color: dead ? '#6B7380' : 'rgba(242,238,230,0.78)' }}>
+        {a.inZone === false && !dead ? 'received · not your zone' : a.v0 ? (a.replayed ? 'EMBER-0 · replay accepted' : 'EMBER-0 · no tag, no window') : dead ? 'key erased' : `P${a.prio} · opened ${Math.max(0, ((a.openedAt ?? 0) - (a.releaseAt - n0(hn, a))) / 1000).toFixed(2)} s after release`}
       </div>
-      <div className={`mt-4 font-display font-bold leading-[0.98] tracking-tight transition-all duration-700 ${dead ? 'text-mute blur-[1px]' : ''}`} style={{ fontSize: a.text.length > 34 ? 38 : 50 }}>
+      <div className={`mt-4 font-display font-bold leading-[0.98] tracking-tight transition-all duration-700 ${dead ? 'text-mute blur-[1px]' : ''}`} style={{ fontSize: a.inZone === false ? 26 : a.text.length > 34 ? 38 : 50, textShadow: '0 2px 30px rgba(0,0,0,0.35)' }}>
         {a.text}
       </div>
+      {a.inZone === false && !dead && <div className="mt-3 text-[14px] text-soft">You are outside the alert zone. Stay where you are.</div>}
       <div className="mx-auto mt-7 max-w-[340px]">
         <div className="relative h-1.5 overflow-hidden rounded-full bg-white/10">
           <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${life * 100}%`, background: color, boxShadow: `0 0 18px ${color}` }} />

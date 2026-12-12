@@ -44,16 +44,16 @@ async function until(pred: () => boolean, timeout: number, step = 100) {
 async function nextAlertWire(c: Ctx, mark: number, note?: string) {
   let w: Uint8Array | undefined;
   await until(() => {
-    const f = c.hub.frames.slice(mark).find((x) => x.dir === 'tx' && x.type === 'DATA' && x.dst === BROADCAST && (!note || x.note.includes(note)));
+    const f = c.hub.frames.find((x) => x.n > mark && x.dir === 'tx' && x.type === 'DATA' && x.dst === BROADCAST && (!note || x.note.includes(note)));
     w = f?.wire;
     return !!w;
   }, 3000, 10);
+  if (!w) c.log(`No alert frame seen (queue ${c.hub.sched.size}/${c.hub.sched.cfg.capacity}, frames ${c.hub.frames.length}).`);
   return w;
 }
 const frameMark = (c: Ctx) => {
-  // frames is a capped ring: remember the last element instead of an index
-  const last = c.hub.frames[c.hub.frames.length - 1];
-  return () => Math.max(0, c.hub.frames.lastIndexOf(last) + 1);
+  const n = c.hub.frameCount;
+  return () => n;
 };
 const s1 = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
 
