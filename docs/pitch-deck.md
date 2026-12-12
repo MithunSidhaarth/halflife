@@ -3,7 +3,7 @@
 - Deck: https://claude.ai/artifact/SEXLE3Tk9BPBrZR3Wbhyzi
 - Demo script doc: https://claude.ai/artifact/1tKKNN3gnYTC4vVHyV16Ro
 
-Placeholders still to fill before presenting: [app URL] and [team name] on slide 13.
+Placeholders still to fill before presenting: [app URL] and [team name] on slide 14.
 
 ## Slide text
 
@@ -127,7 +127,28 @@ Figures from the app’s default duel trace
 
 > Notes: Switch to the app here if the demo is live. Both lanes get the identical 16-second trace: 23 messages, three short signal windows, 450 milliseconds per frame. Both send exactly ten frames, so bandwidth is equal; only the policy differs. FIFO delivers none of the three critical messages, and the flood alarm expires unsent at 13.2 seconds. Lastcall delivers all three, the alarm 1.25 seconds after it formed, with a mean critical latency of 1.9 seconds.
 
-### 9. why
+### 9. live
+Not a simulation
+Your phone is the sensor. Airplane mode is the window.
+01 · PHONE
+A real device
+Open it in device mode: an SOS button, a water-rising alert, and a shake alarm read from the accelerometer.
+02 · WINDOW
+Real signal loss
+Airplane mode on: messages queue and burn on the phone. Off: Lastcall picks what leaves first.
+03 · NETWORK
+Sent for real
+Over the live network to a cloud receiver. A retried message is stored once per device, never twice.
+04 · CITY HUB
+The fleet, live
+A radar of every device. Each row is re-checked: nothing sent after its deadline, no broadcast sent early.
+Need scale? One click adds five virtual devices to the hub, running the same core.
+Device mode on any phone · hub on the big screen
+09
+
+> Notes: This is where we hand a judge a phone. The phone runs the scheduler itself. Airplane mode is the short window, for real: switch it on, press SOS, shake the phone, trigger water rising, and the messages queue up and burn on screen. Switch it off and watch the hub: the SOS lands first. The hub re-checks every row it receives against the rules: nothing sent after its deadline, no broadcast sent before its time. Retries are stored once per device and message id, so a flaky network can’t double-count an alarm.
+
+### 10. why
 Explainable by default
 Every decision comes with a reason you can read.
 14:00:01.500  SEND   #07 ALARM p7
@@ -141,29 +162,30 @@ expired: formed 14:00:00.400 + 10 s
 queue full (32/32), lowest rank evicted for #15 p6
 The Why panel answers the judge’s question, “why did that one go first?”, by clicking any message.
 Example of the app’s decision log format
-09
+10
 
 > Notes: A scheduler that can't explain itself is hard to trust and hard to debug in the field. Every send, hold, drop, eviction and rejection is written with the rule that caused it. In the app, click any message and the Why panel shows its rank, its deadline, and the exact reason it went when it did.
 
-### 10. arch
+### 11. arch
 Architecture
-One pure core. Everything else reads it.
-CORE
-Scheduler in TypeScript
-No timers, no I/O. The clock is passed in, so every run is replayable and every test is exact.
-tick(now) → decisions[]
-WEB APP
-React, Vite, Framer Motion. Fuse timeline, test buttons, duel, Why panel. Installs on Android as a PWA.
-TEST SUITE
-The five sponsor scenarios plus invariant checks on every tick.
-FUZZER
-1,000,000 random events thrown at the core, invariants asserted after every tick.
+One pure core, from phone to city hub.
+PHONE · DEVICE MODE
+Sensors + scheduler
+The TypeScript core runs on the phone with the real clock. No timers or I/O inside, so every run can be replayed.
+RECEIVER
+Supabase ingest
+Idempotent: each device and message id is stored once, so retries never double-count.
+CITY HUB
+Live fleet view
+Radar, per-device feed, live rule checks on every row, and virtual devices for scale.
+PROOF
+Five sponsor scenarios, invariant checks every tick, 1,000,000-event fuzz. React, Vite and Framer Motion on top.
 Repo: github.com/MithunSidhaarth/lastcall
-10
+11
 
-> Notes: The core is pure: give it the time, it gives you decisions. That one choice makes everything else easy. The app animates the decisions, the tests assert on them, and the fuzzer hammers them with random traffic. Because there are no timers or I/O inside, the same policy ports cleanly to C for a microcontroller, which is our next step.
+> Notes: The same core runs everywhere. On the phone it schedules real sensor messages against real signal loss. The receiver deduplicates by device and message id, so retries never double-count. The hub re-checks every row it receives against the sponsor’s rules: nothing sent after its deadline, no broadcast sent before its time. Underneath it all is the test suite and the million-event fuzz.
 
-### 11. proof
+### 12. proof
 Proof, not promises
 Four invariants, checked on every tick.
 NEVER LATE
@@ -179,29 +201,29 @@ sponsor scenarios passing [confirm]
 1M · 0
 random events fuzzed · invariant violations
 Try to break it: inject your own traffic in the app
-11
+12
 
 > Notes: The sponsor's rules become four invariants. They're asserted after every single tick, in the scenario tests and in a fuzz run of one million random events with zero violations. If asked: the proof drawer in the app runs 1M events; the repo’s unit test runs 200k on every test run. Open the proof drawer in the app to show the live test results, and confirm the 5 of 5 before presenting.
 
-### 12. next
+### 13. next
 What’s next
-From simulator to the riverbank.
+From phones in a hall to the riverbank.
 01 · REAL LINK
 Under a flaky radio
 Put the scheduler above an ACK-and-retransmit link, so lost packets feed real retries.
 02 · ON DEVICE
-Flash it to an ESP32
-Port the pure core to dependency-free C99, no malloc, and run it on hardware with a real clock.
+From phones to ESP32
+Port the pure core to dependency-free C99, no malloc, and put it on a real field sensor.
 03 · SMARTER WINDOWS
 Predict the next window
 Learn when the link tends to open, and hold low-value traffic for it to save power.
 Anywhere a link is short or rare: flood and wildfire sensors, rail and mine telemetry, satellite IoT passes, disaster mesh.
 Roadmap
-12
+13
 
 > Notes: Keep this short. The core is built to sit under a real link layer and on real hardware; both are the obvious next steps. The third is where it gets interesting: if you can predict the window, you can plan what to send before it opens. Close by naming the places this matters.
 
-### 13. close
+### 14. close
 Lastcall
 Nothing important dies in the queue.
 Live demo: [app URL]
