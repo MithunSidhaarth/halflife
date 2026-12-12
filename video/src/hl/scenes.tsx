@@ -171,7 +171,8 @@ export const H4Window: React.FC = () => {
   const events = [
     {t: 1.2, label: 'open early', res: 'NO KEY YET', bad: true},
     {t: 9, label: 'replay', res: 'DUPLICATE', bad: true},
-    {t: 11, label: 'replay', res: 'KEY ERASED', bad: true},
+    {t: 6, label: '1-bit tamper', res: 'TAG FAIL', bad: true},
+    {t: 11.4, label: 'replay', res: 'KEY ERASED', bad: true},
   ];
   return (
     <Backdrop>
@@ -251,8 +252,8 @@ export const H5Ember: React.FC = () => {
     ['key', '128-bit'],
     ['tag', '64-bit'],
     ['overhead', `${HL.overheadBytes} B`],
-    ...(HL.usPerPacket ? [['per packet', HL.usPerPacket]] : []),
-    ...(HL.ramBytes ? [['RAM', HL.ramBytes]] : []),
+    ...(HL.usPerPacket ? [['speed', HL.usPerPacket]] : []),
+    ...(HL.ramBytes ? [['memory', HL.ramBytes]] : []),
   ];
   return (
     <Backdrop>
@@ -260,7 +261,7 @@ export const H5Ember: React.FC = () => {
         <Eyebrow at={2}>Our own lightweight AEAD</Eyebrow>
         <div style={{fontFamily: F.head, fontSize: 150, fontWeight: 600, color: C.paper, letterSpacing: '-0.04em', marginTop: 10, opacity: tween(f, 4, 18)}}>{HL.cipher}</div>
         <div style={{fontFamily: F.body, fontSize: 30, color: C.soft, marginTop: 6, opacity: tween(f, 10, 24)}}>Add · rotate · xor. Built to run on the smallest node.</div>
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, max-content)', gap: '14px 40px', marginTop: 40}}>
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, max-content)', gap: '14px 40px', marginTop: 36}}>
           {stats.map(([k, v], i) => (
             <div key={k} style={{fontFamily: F.mono, fontSize: 24, opacity: tween(f, 20 + i * 5, 32 + i * 5)}}>
               <span style={{color: C.dim}}>{k} </span>
