@@ -44,7 +44,7 @@ Three roles: the **driver** runs the hub on the projector, the **speaker** talks
 ## 2:20 to 2:45 · The cipher, broken and fixed (slides 12 and 13)
 
 1. On the rival's phone (`?hl=attack`), press **Break EMBER-0**: one 32-byte known plaintext recovers the key. "That's what a weak cipher does."
-2. Against **EMBER v2**, run the rest as time allows: **Replay** (DUPLICATE, then KEY ERASED), **Bit-flip** and **Forge** (TAG FAIL), **Send early** (can't open, key not released), **Stolen key** (evicted, everyone re-keys), **Jam** (retries, then heals). "The key isn't hidden. It's gone."
+2. Against **EMBER v2**, run the rest as time allows: **Replay** (DUPLICATE, then KEY ERASED), **Bit-flip** and **Forge** (TAG FAIL), **Send early** (can't open, key not released), **Stolen key** (evicted, everyone re-keys), **Jam** (60% of the radio dropped for 8 s; alerts still land). "The key isn't hidden. It's gone."
 
 ## 2:45 to 3:00 · Numbers and close (slides 14, 18 and 19)
 
