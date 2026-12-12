@@ -4,7 +4,7 @@ export const HL = {
   name: 'HALF-LIFE',
   tagline: 'Commands born late, dying on time.',
   track: 'Track 1 · PS1–PS3 + lightweight cipher',
-  url: '',
+  url: 'lastcall-a9c.pages.dev/?hl=hub',
   cipher: 'EMBER',
   overheadBytes: 8, // 64-bit tag; nonce built from header fields
   usPerPacket: '2.2 µs seal · 1.8 µs open', // Node 22, 48 B payload

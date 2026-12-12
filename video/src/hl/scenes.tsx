@@ -260,7 +260,7 @@ export const H5Ember: React.FC = () => {
       <div style={{position: 'absolute', left: 150, top: 250, width: 720}}>
         <Eyebrow at={2}>Our own lightweight AEAD</Eyebrow>
         <div style={{fontFamily: F.head, fontSize: 150, fontWeight: 600, color: C.paper, letterSpacing: '-0.04em', marginTop: 10, opacity: tween(f, 4, 18)}}>{HL.cipher}</div>
-        <div style={{fontFamily: F.body, fontSize: 30, color: C.soft, marginTop: 6, opacity: tween(f, 10, 24)}}>Add · rotate · xor. Built to run on the smallest node.</div>
+        <div style={{fontFamily: F.body, fontSize: 30, color: C.soft, marginTop: 6, opacity: tween(f, 10, 24)}}>Add · rotate · xor. Designed, measured, then attacked.</div>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, max-content)', gap: '14px 40px', marginTop: 36}}>
           {stats.map(([k, v], i) => (
             <div key={k} style={{fontFamily: F.mono, fontSize: 24, opacity: tween(f, 20 + i * 5, 32 + i * 5)}}>
@@ -351,3 +351,79 @@ export const H7Close: React.FC = () => (
     </AbsoluteFill>
   </Backdrop>
 );
+
+/* ============ H5b · built to be broken ============ */
+const KP = 'SIREN:ZONE3:EVACUATE:0000000001'.padEnd(32, '.').slice(0, 32);
+export const H5Break: React.FC = () => {
+  const f = useF();
+  const run = tween(f, 24, 70);
+  const col = (x: number, title: string, sub: string, broken: boolean) => {
+    const done = run >= 1;
+    return (
+      <div style={{position: 'absolute', left: x, top: 300, width: 760}}>
+        <div style={{fontFamily: F.head, fontSize: 56, fontWeight: 600, color: broken ? C.amber : C.blue, letterSpacing: '-0.02em', opacity: tween(f, 4, 16)}}>{title}</div>
+        <div style={{fontFamily: F.mono, fontSize: 19, color: C.soft, marginTop: 8, opacity: tween(f, 8, 20)}}>{sub}</div>
+        <div style={{marginTop: 34, background: C.ink2, border: `1px solid ${C.line}`, borderRadius: 12, padding: '18px 22px', fontFamily: F.mono, fontSize: 19, lineHeight: 1.8, color: C.soft, opacity: tween(f, 12, 24)}}>
+          <div><span style={{color: C.dim}}>known plaintext </span>{KP}</div>
+          <div>
+            <span style={{color: C.dim}}>recovered key   </span>
+            {broken
+              ? Array.from({length: 16}).map((_, i) => (i / 16 < run ? HEX[Math.floor(rnd(`k${i}`) * 16)] + HEX[Math.floor(rnd(`j${i}`) * 16)] : '··')).join(' ').slice(0, 47)
+              : Array.from({length: 16}).map((_, i) => (i / 16 < run ? '??' : '··')).join(' ').slice(0, 47)}
+          </div>
+        </div>
+        <div style={{marginTop: 26, display: 'inline-flex', alignItems: 'center', gap: 12, fontFamily: F.mono, fontSize: 26, fontWeight: 600, color: broken ? C.amber : C.blue, border: `2px solid ${broken ? C.amber : C.blue}`, borderRadius: 10, padding: '10px 18px', opacity: done ? tween(f, 70, 80) : 0, background: (broken ? C.amber : C.blue) + '14'}}>
+          {broken ? <Cross size={26} /> : <Tick size={26} />}
+          {broken ? 'KEY RECOVERED' : 'NOTHING RECOVERED'}
+        </div>
+      </div>
+    );
+  };
+  return (
+    <Backdrop>
+      <div style={{position: 'absolute', left: 150, top: 140}}>
+        <Eyebrow at={0}>The sponsor asked us to design a cipher and break it</Eyebrow>
+      </div>
+      {col(150, 'EMBER-0', '3 rounds · no tag · nonce = seq', true)}
+      {col(1010, 'EMBER-2', 'keyed state · 64-bit tag · header nonce', false)}
+      <div style={{position: 'absolute', left: 150, right: 150, bottom: 110, textAlign: 'center'}}>
+        <Words text="We broke our own cipher. Then we fixed it." at={60} size={52} highlight={{broke: C.amber, fixed: C.blue}} />
+      </div>
+    </Backdrop>
+  );
+};
+
+/* ============ H8 · hidden tests checklist ============ */
+const ROWS: [string, string, string][] = [
+  ['Scheduler', 'priority · never early · 10 s life · priority vs schedule · capacity', '5 / 5'],
+  ['Link', 'discovery · framing · retransmit · unreachable · reconnect · duplicate', 'T1–T6'],
+  ['Cipher', 'EMBER-0 broken by one known plaintext · EMBER-2 holds', 'broken + fixed'],
+  ['Attacks', 'replay → DUPLICATE · late → KEY ERASED · tamper → TAG FAIL · rogue → evicted', '4 / 4'],
+  ['Quorum', '3 of 5 guardian phones approve · Shamir over GF(256) · hub erases the key', '3 / 5'],
+  ['Tests', '58 unit tests · 16 of 17 judge-console tests pass automatically', '+ T4 on a real phone'],
+];
+export const H8Checklist: React.FC = () => {
+  const f = useF();
+  return (
+    <Backdrop>
+      <div style={{position: 'absolute', left: 190, top: 210}}>
+        <Eyebrow at={0}>Every hidden test, live on stage</Eyebrow>
+      </div>
+      <div style={{position: 'absolute', left: 190, right: 190, top: 290}}>
+        {ROWS.map(([k, d, r], i) => {
+          const t = tween(f, 8 + i * 9, 20 + i * 9);
+          return (
+            <div key={k} style={{display: 'flex', alignItems: 'center', gap: 28, padding: '18px 0', borderTop: `1px solid ${C.line}`, opacity: t, transform: `translateX(${(1 - t) * -20}px)`}}>
+              <div style={{width: 40}}>
+                <Tick size={34} t={tween(f, 14 + i * 9, 26 + i * 9)} />
+              </div>
+              <div style={{width: 230, fontFamily: F.head, fontSize: 38, fontWeight: 600, color: C.paper}}>{k}</div>
+              <div style={{flex: 1, fontFamily: F.mono, fontSize: 21, color: C.soft}}>{d}</div>
+              <div style={{fontFamily: F.mono, fontSize: 22, fontWeight: 600, color: C.blue, textAlign: 'right', whiteSpace: 'nowrap'}}>{r}</div>
+            </div>
+          );
+        })}
+      </div>
+    </Backdrop>
+  );
+};
