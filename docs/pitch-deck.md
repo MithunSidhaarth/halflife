@@ -226,7 +226,7 @@ Roadmap
 ### 14. close
 Lastcall
 Nothing important dies in the queue.
-Live demo: lastcall-a9c.pages.dev
+Live demo: lastcall-a9c.pages.dev/lastcall
 Code: github.com/MithunSidhaarth/lastcall
 Team: [team name]
 
