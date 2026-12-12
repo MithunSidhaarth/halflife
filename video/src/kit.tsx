@@ -20,10 +20,11 @@ export const tween = (f: number, a: number, b: number, from = 0, to = 1, e = eas
   interpolate(f, [a, b], [from, to], {...clamp, easing: e});
 
 /* ---------- time remap (for the short cut) ---------- */
-export const TimeCtx = createContext({rate: 1, offset: 0, short: false});
+export const TimeCtx = createContext<{rate: number; offset: number; short: boolean; map?: [number[], number[]]}>({rate: 1, offset: 0, short: false});
 export const useF = () => {
   const f = useCurrentFrame();
   const c = useContext(TimeCtx);
+  if (c.map) return interpolate(f, c.map[0], c.map[1], {extrapolateLeft: 'clamp', extrapolateRight: 'extend'});
   return c.offset + f * c.rate;
 };
 export const CaptionLayer: React.FC<{style?: React.CSSProperties; children: React.ReactNode}> = ({style, children}) => {
