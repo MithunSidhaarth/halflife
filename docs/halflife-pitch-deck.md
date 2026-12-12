@@ -3,7 +3,7 @@
 - Deck: https://claude.ai/artifact/5q7UTDCGTHnG8fyrtnawyD
 - Demo script doc: https://claude.ai/artifact/B1y5oHDm42JrSyCzDCxrXZ
 
-Still open: [app URL], [team name], heal-time and delivery figures on slide 11, EMBER v2 round count on slide 12.
+Still open: [team name], heal-time and delivery figures on slide 11, EMBER v2 round count on slide 12.
 
 ## Slide text
 
@@ -318,7 +318,8 @@ Architecture claim; tonight’s demo runs on one hub and a roomful of phones
 ### 19. close
 HALF-LIFE
 Born late. Die on time.
-Join: [app URL]/?hl=node
+lastcall-a9c.pages.dev
+?hl=hub big screen · ?hl=node phones · ?hl=arena attack arena
 Code: github.com/MithunSidhaarth/lastcall
 Team: [team name]
 

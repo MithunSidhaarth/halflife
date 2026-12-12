@@ -7,9 +7,9 @@ Three roles: the **driver** runs the hub on the projector, the **speaker** talks
 ## Before you go on
 
 - Run everything on our own hotspot, not venue Wi-Fi (client isolation and captive portals are the biggest risk).
-- Projector: the hub at `[app URL]/?hl=hub`, join QR visible. Deck in a second tab.
-- Rival team: a phone on the attack console at `[app URL]/?hl=attack`, set to EMBER-0, with the arena at `[app URL]/?hl=arena` on a second screen if available.
-- Two spare phones already joined at `[app URL]/?hl=node`, one for the judge, one backup.
+- Projector: the hub at `https://lastcall-a9c.pages.dev/?hl=hub`, join QR visible. Deck in a second tab.
+- Rival team: a phone on the attack console at `https://lastcall-a9c.pages.dev/?hl=attack`, set to EMBER-0, with the arena at `https://lastcall-a9c.pages.dev/?hl=arena` on a second screen if available.
+- Two spare phones already joined at `https://lastcall-a9c.pages.dev/?hl=node`, one for the judge, one backup.
 - Ask the audience to turn their volume up and flip the iPhone silent switch off; the **Light up** tap on joining unlocks sound. Only Android phones vibrate.
 - Pick three audience members near the front as guardians; real phones are chosen as guardians first.
 - Schedule the EVACUATE for about 1:50 into the talk, so it fires during the climax.
