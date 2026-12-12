@@ -13,9 +13,13 @@ import { s2 } from './ui/lib';
 type View = string; // scenario key | 'duel' | 'proof'
 
 const REPO = 'https://github.com/MithunSidhaarth/lastcall';
+// Deep links for recording: ?view=duel&t=8000&play=0
+const params = new URLSearchParams(window.location.search);
+const START_T = Number(params.get('t') ?? 0);
+const AUTOPLAY = params.get('play') !== '0';
 
 export default function App() {
-  const [view, setView] = useState<View>('priority');
+  const [view, setView] = useState<View>(() => params.get('view') ?? 'priority');
   const [selected, setSelected] = useState<string | null>(null);
   const sc = scenarios.find((s) => s.key === view);
 
@@ -59,7 +63,7 @@ export default function App() {
       </header>
 
       <section className="grid gap-8 py-12 md:grid-cols-[1.3fr_1fr] md:py-16">
-        <h1 className="font-display text-[clamp(2.4rem,5.4vw,4.6rem)] font-medium leading-[0.98] tracking-[-0.035em]">
+        <h1 className="font-display text-[clamp(2.2rem,4.6vw,4rem)] font-medium leading-[0.98] tracking-[-0.035em]">
           A bridge sensor gets <span className="text-amber">three seconds</span> of signal.
           <br />
           <span className="text-soft">What should it say first?</span>
@@ -165,12 +169,14 @@ export default function App() {
 /* ---------------- playback ---------------- */
 
 function usePlayback(duration: number, resetKey: string) {
-  const [t, setT] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [t, setT] = useState(START_T);
+  const [playing, setPlaying] = useState(AUTOPLAY);
+  const first = useRef(true);
   const [speed, setSpeed] = useState(1);
   const last = useRef<number | null>(null);
 
   useEffect(() => {
+    if (first.current) { first.current = false; return; }
     setT(0);
     setPlaying(true);
   }, [resetKey]);

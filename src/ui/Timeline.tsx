@@ -19,7 +19,7 @@ export function Timeline({ result, t, selected, onSelect, dense }: Props) {
   const D = result.spec.durationMs;
   const x = (ms: number) => `${(Math.max(0, Math.min(D, ms)) / D) * 100}%`;
   const w = (a: number, b: number) => `${(Math.max(0, Math.min(D, b) - Math.max(0, a)) / D) * 100}%`;
-  const rowH = dense ? 20 : 30;
+  const rowH = dense ? 17 : 30;
   const f = frameAt(result, t);
   const ticks = Array.from({ length: Math.floor(D / 1000) + 1 }, (_, i) => i * 1000);
 
@@ -44,7 +44,7 @@ export function Timeline({ result, t, selected, onSelect, dense }: Props) {
         </div>
         <div className="relative h-7 flex-1">
           {result.spec.linkUp.map(([a, b]) => (
-            <div key={a} className="signal-band absolute inset-y-1 rounded-[3px]" style={{ left: x(a), width: w(a, b) }}>
+            <div key={a} className="signal-band absolute inset-y-1 overflow-hidden whitespace-nowrap rounded-[3px]" style={{ left: x(a), width: w(a, b) }}>
               <span className="absolute left-1.5 top-1/2 -translate-y-1/2 font-mono text-[9px] text-sky/80">LINK UP</span>
             </div>
           ))}
@@ -87,7 +87,7 @@ export function Timeline({ result, t, selected, onSelect, dense }: Props) {
           <div className={clsx('shrink-0', dense ? 'w-28' : 'w-52')} />
           <div className="relative flex-1">
             <div className="absolute -top-[38px] bottom-0 w-px bg-paper/80" style={{ left: x(t) }}>
-              <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 rounded-sm bg-paper px-1 font-mono text-[9px] font-medium text-ink tabular">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-sm bg-paper px-1 font-mono text-[9px] font-medium text-ink tabular">
                 {s1(t)}
               </div>
             </div>

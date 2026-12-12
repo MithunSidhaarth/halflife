@@ -17,6 +17,7 @@ function Lane({ name, sub, result, t, hero, selected, onSelect }: { name: string
   const m = metrics(result, t);
   const alarm = result.tracks.find((x) => x.id === 'F-99')!;
   const alarmDone = alarm.endAt !== null && t >= alarm.endAt;
+  const critLost = result.tracks.some((x) => x.input.priority >= 6 && x.outcome !== 'delivered' && x.endAt !== null && t >= x.endAt);
   return (
     <div className={clsx('rounded-xl border p-5', hero ? 'border-amber/30 bg-panel' : 'border-line bg-panel/60')}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -25,7 +26,7 @@ function Lane({ name, sub, result, t, hero, selected, onSelect }: { name: string
           <div className="text-[12px] text-soft">{sub}</div>
         </div>
         <div className="flex gap-6">
-          <Stat label="critical sent" value={`${m.criticalDelivered}/${m.criticalTotal}`} tone={m.criticalDelivered === m.criticalTotal ? 'ok' : t > 6000 ? 'bad' : 'neutral'} />
+          <Stat label="critical sent" value={`${m.criticalDelivered}/${m.criticalTotal}`} tone={critLost ? 'bad' : m.criticalTotal > 0 && m.criticalDelivered === m.criticalTotal ? 'ok' : 'neutral'} />
           <Stat label="sent" value={String(m.delivered)} />
           <Stat label="expired unsent" value={String(m.expired)} />
           <div className="min-w-[11rem]">
