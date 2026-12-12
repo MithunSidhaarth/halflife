@@ -128,7 +128,7 @@ export default function App() {
                 run && (
                   <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
                     <div className="min-w-0 space-y-6">
-                      <div className="rounded-xl border border-line bg-panel p-5">
+                      <div className="panel-x rounded-2xl border border-line bg-panel p-5">
                         <div className="overflow-x-auto"><div className="min-w-[760px]">
                           <Timeline result={run} t={t} selected={selected} onSelect={setSelected} />
                         </div></div>
@@ -141,19 +141,19 @@ export default function App() {
                         onClear={() => { setExtra([]); setSelected(null); }}
                       />
                       <div className="grid gap-6 md:grid-cols-2 [&>*]:min-w-0">
-                        <div className="rounded-xl border border-line bg-panel p-5">
+                        <div className="panel-x rounded-2xl border border-line bg-panel p-5">
                           <Verdict checks={checks} done={t >= duration} modified={extra.length > 0} />
                         </div>
-                        <div className="rounded-xl border border-line bg-panel p-5">
+                        <div className="panel-x rounded-2xl border border-line bg-panel p-5">
                           <EventLog log={run.log} t={t} onSelect={setSelected} />
                         </div>
                       </div>
                     </div>
                     <aside className="space-y-6">
-                      <div className="rounded-xl border border-line bg-panel p-5">
+                      <div className="panel-x rounded-2xl border border-line bg-panel p-5">
                         <QueuePanel result={run} t={t} selected={selected} onSelect={setSelected} />
                       </div>
-                      <div className="rounded-xl border border-line bg-panel p-5">
+                      <div className="panel-x rounded-2xl border border-line bg-panel p-5">
                         <WhyPanel result={run} t={t} id={selected} />
                       </div>
                     </aside>
@@ -165,9 +165,14 @@ export default function App() {
         </motion.main>
       </AnimatePresence>
 
-      <Rules />
+      <Reveal><Rules /></Reveal>
 
-      <footer className="mt-24 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 font-mono text-[11px] text-mute">
+      <Reveal className="mt-28 overflow-hidden">
+        <div className="select-none font-display text-[clamp(4rem,19vw,17rem)] font-semibold leading-[0.8] tracking-[-0.06em] text-transparent [-webkit-text-stroke:1px_#2A303A] transition-colors duration-700 hover:text-amber/90">
+          lastcall
+        </div>
+      </Reveal>
+      <footer className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 font-mono text-[11px] text-mute">
         <span>lastcall · runs entirely in your browser, no server</span>
         <span>keys: space play · r restart · 1–5 tests · d duel · p proof</span>
       </footer>

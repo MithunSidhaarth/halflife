@@ -169,3 +169,5 @@ canvas { touch-action: pan-y; }
 @keyframes flow { to { stroke-dashoffset: -12; } }
 .ping-ring { animation: pring 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes pring { from { transform: scale(1); opacity: 0.8 } to { transform: scale(3); opacity: 0 } }
+.panel-x { transition: border-color 0.3s, box-shadow 0.4s, transform 0.4s; }
+.panel-x:hover { border-color: #3a414d; box-shadow: 0 30px 60px -40px rgba(92, 200, 255, 0.35); }
