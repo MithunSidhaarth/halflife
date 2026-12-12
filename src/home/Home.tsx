@@ -22,6 +22,7 @@ export default function Home() {
     <div className="overflow-x-clip bg-ink">
       <Hero />
       <Dallas />
+      <Quorum />
       <Window />
       <Frame />
       <Ember />
@@ -134,7 +135,7 @@ function Hero() {
           </div>
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1, duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }} className="pointer-events-auto space-y-5">
             <p className="max-w-md text-[15px] leading-relaxed text-soft">
-              A siren command whose key exists only inside its window. <span className="text-paper">Too early, the key hasn't been released. Too late, every honest node has erased it.</span> A recorded command is just noise tomorrow.
+              A siren command whose key exists only inside its window. <span className="text-paper">Too early, the key hasn't been released. Too late, every honest node has erased it.</span> A recorded command is just noise tomorrow, and no single device, not even the hub, can fire one alone.
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Magnetic>
@@ -266,6 +267,117 @@ function SirenField({ lit }: { lit: number }) {
         );
       })}
     </div>
+  );
+}
+
+/* =====================================================================
+   QUORUM: no single device can set off a city
+   ===================================================================== */
+
+const GUARDIANS = ['Asha', 'Ben', 'Chen', 'Dara', 'Eli'];
+const K = 3;
+const HOLD_MS = 700;
+
+function Quorum() {
+  const [ok, setOk] = useState<Set<number>>(new Set());
+  const [forged, setForged] = useState(false);
+  const [wail, setWail] = useState(false);
+  const fired = ok.size >= K && !forged;
+  useEffect(() => {
+    if (!fired) return;
+    setWail(true);
+    const id = setTimeout(() => setWail(false), 3200);
+    return () => clearTimeout(id);
+  }, [fired]);
+  const reset = () => { setOk(new Set()); setForged(false); setWail(false); };
+  const approve = (i: number) => { setForged(false); setOk((s) => new Set(s).add(i)); };
+  return (
+    <section className={clsx('relative overflow-hidden border-y border-line transition-colors duration-500', wail ? 'bg-amber/[0.07]' : 'bg-panel/30')}>
+      {wail && <div className="pointer-events-none absolute inset-0 animate-pulse shadow-[inset_0_0_160px_20px_rgba(255,159,67,0.35)]" />}
+      <div className="relative mx-auto max-w-[1560px] px-5 py-28 md:px-10 md:py-36">
+        <div className="grid gap-12 lg:grid-cols-[1fr_1.25fr] lg:items-center">
+          <div>
+            <Reveal><div className="font-mono text-[10px] uppercase tracking-[0.28em] text-amber">Crowd quorum</div></Reveal>
+            <Reveal delay={0.05}>
+              <h2 className="mt-4 font-display text-[clamp(2.2rem,4.6vw,4.2rem)] font-medium leading-[0.98] tracking-[-0.035em]">
+                No single device can set off a city. <span className="text-soft">Not even the hub.</span>
+              </h2>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-soft">
+                The hub splits the siren's release key into Shamir shares, deals one to each of five guardian phones, then erases the key itself.
+                Three guardians hold to approve and the siren fires on every phone at once. A forged share fails. Fewer than three inside the
+                10-second window and the command dies with its keys.
+              </p>
+            </Reveal>
+            <Reveal delay={0.15}>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <div className={clsx('rounded-full px-4 py-2 font-mono text-[12px] ring-1', fired ? 'bg-amber text-ink ring-amber' : forged ? 'bg-[#FF3B3B]/15 text-[#FF6B6B] ring-[#FF3B3B]/50' : 'bg-ink text-soft ring-line')}>
+                  {fired ? 'QUORUM · siren fires' : forged ? 'QUORUM FAIL · forged share' : `${ok.size} of ${K} approvals`}
+                </div>
+                <button type="button" onClick={() => setForged(true)} className="btn-ghost !py-2 text-[13px]">Inject a forged share</button>
+                <button type="button" onClick={reset} className="font-mono text-[11px] text-mute underline-offset-4 hover:text-paper hover:underline">reset</button>
+              </div>
+            </Reveal>
+          </div>
+          <Reveal delay={0.1}>
+            <div className="grid grid-cols-5 gap-2.5 sm:gap-4">
+              {GUARDIANS.map((g, i) => (
+                <GuardianPhone key={g} name={g} approved={ok.has(i)} wail={wail} onApprove={() => approve(i)} />
+              ))}
+            </div>
+            <p className="mt-5 text-center font-mono text-[10px] text-mute">press and hold any three phones · the live version runs on real phones in the room</p>
+          </Reveal>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function GuardianPhone({ name, approved, wail, onApprove }: { name: string; approved: boolean; wail: boolean; onApprove: () => void }) {
+  const [p, setP] = useState(0);
+  const raf = useRef(0);
+  const start = () => {
+    if (approved) return;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / HOLD_MS);
+      setP(k);
+      if (k >= 1) { onApprove(); return; }
+      raf.current = requestAnimationFrame(step);
+    };
+    raf.current = requestAnimationFrame(step);
+  };
+  const stop = () => { cancelAnimationFrame(raf.current); if (!approved) setP(0); };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  const fill = approved ? 1 : p;
+  return (
+    <motion.button
+      type="button"
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(e) => e.preventDefault()}
+      animate={wail ? { x: [0, -3, 3, -2, 2, 0], rotate: [0, -1.5, 1.5, -1, 1, 0] } : { x: 0, rotate: 0 }}
+      transition={wail ? { duration: 0.35, repeat: 8 } : { duration: 0.2 }}
+      className={clsx(
+        'relative flex aspect-[9/19] touch-none select-none flex-col items-center justify-between overflow-hidden rounded-[18px] border-2 p-2 sm:rounded-[26px] sm:p-3',
+        wail ? 'border-amber bg-amber shadow-[0_0_50px_rgba(255,159,67,0.8)]' : approved ? 'border-sky/70 bg-ink' : 'border-line bg-ink hover:border-soft',
+      )}
+    >
+      <span className={clsx('mt-0.5 h-1.5 w-8 rounded-full sm:w-10', wail ? 'bg-ink/40' : 'bg-line')} />
+      <span className="relative grid aspect-square w-[78%] place-items-center">
+        <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
+          <circle cx="50" cy="50" r="44" fill="none" stroke={wail ? '#0F1115' : '#2A303A'} strokeWidth="6" opacity={wail ? 0.25 : 1} />
+          <circle cx="50" cy="50" r="44" fill="none" stroke={wail ? '#0F1115' : '#5CC8FF'} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${fill * 276} 276`} opacity={fill > 0 ? 1 : 0} />
+        </svg>
+        <span className={clsx('font-mono text-[9px] uppercase tracking-wider sm:text-[11px]', wail ? 'font-semibold text-ink' : approved ? 'text-sky' : 'text-soft')}>
+          {wail ? 'SIREN' : approved ? 'share ✓' : 'hold'}
+        </span>
+      </span>
+      <span className={clsx('truncate font-display text-[11px] font-medium sm:text-[14px]', wail ? 'text-ink' : 'text-paper')}>{name}</span>
+    </motion.button>
   );
 }
 
