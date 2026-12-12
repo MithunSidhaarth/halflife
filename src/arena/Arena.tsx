@@ -224,7 +224,7 @@ function Idle({ g, url }: { g: Game; url: string }) {
 // ---------------------------------------------------------------- feed
 
 function Feed({ g, now }: { g: Game; now: number }) {
-  const rows = g.attempts.slice(1, 7);
+  const rows = g.attempts.slice(1, 5);
   return (
     <div className="h-[260px] shrink-0 border-t border-line px-8 py-4">
       <div className="mb-3 flex items-center font-mono text-[11px] uppercase tracking-[0.18em] text-soft">
@@ -320,7 +320,7 @@ function Tally({ g }: { g: Game }) {
   const phones = Object.entries(g.phoneTally).sort((a, b) => b[1] - a[1]).slice(0, 4);
   return (
     <div className="p-6">
-      <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.18em] text-soft">Why attacks failed</div>
+      <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.18em] text-soft">Verdicts so far</div>
       <div className="flex flex-col gap-2">
         {entries.sort((a, b) => b[1] - a[1]).map(([k, v]) => (
           <div key={k} className="flex items-center gap-3">
