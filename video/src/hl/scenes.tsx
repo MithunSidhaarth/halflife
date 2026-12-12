@@ -42,7 +42,7 @@ export const H1Dallas: React.FC = () => {
         })}
         <circle cx={src.x} cy={src.y} r={7} fill={C.paper} opacity={tween(f, 14, 22)} />
       </svg>
-      <div style={{position: 'absolute', left: src.x + 18, top: src.y - 12, fontFamily: F.mono, fontSize: 18, color: C.paper, opacity: tween(f, 16, 26)}}>replayed radio signal</div>
+      <div style={{position: 'absolute', left: src.x + 18, top: src.y - 12, fontFamily: F.mono, fontSize: 18, color: C.paper, opacity: tween(f, 16, 26)}}>spoofed radio signal</div>
       <div style={{position: 'absolute', left: 120, top: 100}}>
         <Eyebrow at={2} color={C.soft}>
           {HL.dallas.date} · {HL.dallas.time} · Dallas, TX
@@ -91,7 +91,7 @@ export const H2Trust: React.FC = () => {
         <div style={{fontFamily: F.mono, fontSize: 18, color: C.soft, letterSpacing: '0.1em'}}>SIREN CONTROLLER</div>
       </div>
       {pk(10, 'SIREN · ON', 380)}
-      {pk(44, 'SIREN · ON   (replayed, hours later)', 500)}
+      {pk(44, 'SIREN · ON   (replayed copy)', 500)}
       {acc(10, 382, 'accepted')}
       {acc(44, 502, 'accepted')}
       <div style={{position: 'absolute', left: 1080, top: 640, width: 560, fontFamily: F.mono, fontSize: 19, color: C.dim, lineHeight: 1.7, opacity: tween(f, 70, 84)}}>
