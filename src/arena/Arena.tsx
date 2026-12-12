@@ -26,7 +26,7 @@ export default function ArenaPage() {
 }
 
 export const V_COLOR: Record<VerdictName, string> = {
-  DUPLICATE: '#7EE2A8', 'KEY ERASED': '#7EE2A8', 'NO KEY': '#7EE2A8', 'LATE KEY': '#7EE2A8', 'TAG FAIL': '#7EE2A8',
+  DUPLICATE: '#7EE2A8', 'KEY ERASED': '#7EE2A8', 'NO KEY': '#7EE2A8', 'LATE KEY': '#7EE2A8', 'TAG FAIL': '#7EE2A8', 'QUORUM FAIL': '#7EE2A8',
   EXPIRED: '#7EE2A8', DOWNGRADE: '#7EE2A8', MALFORMED: '#7EE2A8', 'NOT HUB': '#7EE2A8', DELIVERED: '#7EE2A8', BLOCKED: '#FF3B5C',
   SEALED: '#5CC8FF', BREACH: '#FF3B5C',
 };

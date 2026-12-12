@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { equal, random } from '../halflife/core/bytes';
 import { MemoryBus } from '../halflife/net/bus';
 import { Hub } from '../halflife/runtime/hub';
+import { HLNode } from '../halflife/runtime/node';
 import { parse } from '../halflife/runtime/proto';
-import { capture, early, forge, forgeV0, readBeacon, recoverV0, replay, stolen, tamper, type Capture, type Recon } from './attacks';
+import { capture, early, forge, forgeQuorum, forgeV0, isQuorum, readBeacon, recoverV0, replay, stolen, tamper, type Capture, type Recon } from './attacks';
 import { Referee, type Judgment } from './referee';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -135,5 +136,50 @@ describe('EMBER-0 city: the same attacks break it', () => {
     const w = tamper(tape[0], { knownText: text, newText: 'ALL CLEAR. STAY HOME. NO FLOOD' }).wire;
     expect(final(await attack(w, 100))).toBe('BREACH');
     expect(ref.node.alerts[0].text.startsWith('ALL CLEAR. STAY HOME. NO FLOOD')).toBe(true);
+  });
+});
+
+describe('crowd quorum: approvals the attacker does not have', () => {
+  test('fake quorum -> QUORUM FAIL, alert stays sealed, real guardians still fire it', async () => {
+    const bus2 = new MemoryBus();
+    hub = new Hub(bus2, clock);
+    await hub.start(0);
+    ref = new Referee(bus2, { clock });
+    await ref.start(0);
+    const gs = await Promise.all([0, 1].map(async (i) => {
+      const g = new HLNode(bus2, { clock, name: `Guardian ${i}` });
+      await g.start(0);
+      return g;
+    }));
+    const tape2: Capture[] = [];
+    bus2.listen(['down'], (w) => {
+      ref.hear(w);
+      const c = capture(w, t);
+      if (c) tape2.push(c);
+    });
+    const tickAll = async (ms: number) => {
+      for (let i = 0; i < ms; i += 50) {
+        t += 50;
+        hub.tick();
+        ref.node.tick();
+        gs.forEach((g) => g.tick());
+        ref.settle();
+        await settle();
+      }
+    };
+    await tickAll(3000);
+    const id = hub.alert('OPEN ALL FLOODGATES', 7, 0, undefined, [...gs.map((g) => g.id), ref.node.id])!;
+    await tickAll(1200);
+    const q = tape2.find(isQuorum)!;
+    expect(q).toBeDefined();
+    const out: Judgment[] = [];
+    out.push(ref.judge(forgeQuorum(q).wire, (j) => out.push(j)));
+    await tickAll(1500);
+    expect(final(out)).toBe('QUORUM FAIL');
+    expect(ref.node.alerts.find((a) => a.text === 'OPEN ALL FLOODGATES' && a.state === 'open')).toBeUndefined();
+    const seq = hub.alerts.get(id)!.seq;
+    gs.forEach((g) => g.approve(seq));
+    await tickAll(2000);
+    expect(ref.node.alerts.find((a) => a.text === 'OPEN ALL FLOODGATES')?.state).toBe('open');
   });
 });

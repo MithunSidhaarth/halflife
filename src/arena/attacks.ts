@@ -8,18 +8,19 @@
  */
 import { enc, put16, random, u16, u32 } from '../halflife/core/bytes';
 import { v0RecoverKey, v0Xor } from '../halflife/core/ember';
-import { BROADCAST, F_BCAST, F_V2, T, type Frame } from '../halflife/core/frame';
+import { BROADCAST, F_BCAST, F_QUORUM, F_V2, T, type Frame } from '../halflife/core/frame';
 import { K, dataPt, parse, wireOf } from '../halflife/runtime/proto';
 
-export type AttackKind = 'replay' | 'tamper' | 'forge' | 'early' | 'stolen' | 'break' | 'jam';
+export type AttackKind = 'replay' | 'tamper' | 'forge' | 'early' | 'stolen' | 'break' | 'quorum' | 'jam';
 
-export const ATTACKS: { kind: AttackKind; name: string; line: string; needs: 'capture' | 'recon' | 'v0' | 'none' }[] = [
+export const ATTACKS: { kind: AttackKind; name: string; line: string; needs: 'capture' | 'recon' | 'v0' | 'quorum' | 'none' }[] = [
   { kind: 'replay', name: 'Replay', line: 'Send a captured alert again, byte for byte.', needs: 'capture' },
   { kind: 'tamper', name: 'Bit-flip', line: 'Flip a bit in a captured alert and resend it.', needs: 'capture' },
   { kind: 'forge', name: 'Forge', line: 'Make up an alert as the hub, with a guessed tag.', needs: 'recon' },
   { kind: 'early', name: 'Send early', line: 'Date an alert into the future so it fires first.', needs: 'recon' },
   { kind: 'stolen', name: 'Stolen key', line: 'Sign with the key the hub just published.', needs: 'recon' },
   { kind: 'break', name: 'Break EMBER-0', line: 'Recover the city key from one alert, then forge.', needs: 'v0' },
+  { kind: 'quorum', name: 'Fake quorum', line: 'Fire a crowd-approved alert with made-up approvals.', needs: 'quorum' },
   { kind: 'jam', name: 'Jam', line: 'Drop 60% of the radio for 8 s. Do alerts still land?', needs: 'none' },
 ];
 
@@ -154,6 +155,31 @@ export function forgeV0(key: Uint8Array, r: Recon, text: string, local = Date.no
   const pt = dataPt(K.ALERT, 990, text);
   const f: Frame = { ...head(r, e, 0), flags: F_BCAST, seq, payload: v0Xor(key, seq, pt), tag: new Uint8Array(8) };
   return { wire: wireOf(f), note: `EMBER-0 encrypted with the recovered key, seq ${seq}` };
+}
+
+export const isQuorum = (c: Capture) => (c.f.flags & F_QUORUM) !== 0;
+
+/**
+ * Fake quorum: a crowd-approved alert opens only with Q, rebuilt from k guardian
+ * approvals. The attacker has none, so it broadcasts a QUORUM frame for the
+ * captured alert with 2 made-up shares. Layout: [alertSeq][k][n][m][fireAt][m x (x, share16)].
+ */
+export function forgeQuorum(c: Capture): { wire: Uint8Array; note: string } {
+  const m = 2;
+  const p = new Uint8Array(7 + m * 17);
+  put16(p, 0, c.f.seq);
+  p[2] = 2;
+  p[3] = 3;
+  p[4] = m;
+  for (let i = 0; i < m; i++) {
+    p[7 + i * 17] = i + 1;
+    p.set(random(16), 8 + i * 17);
+  }
+  const f: Frame = {
+    type: T.QUORUM, flags: 0, src: c.f.src, dst: BROADCAST, sess: c.f.sess, seq: freshSeq(), ack: 0,
+    epoch: c.f.epoch, ms: c.f.ms, rel: 0, prio: c.f.prio, payload: p, tag: new Uint8Array(8),
+  };
+  return { wire: wireOf(f), note: `QUORUM for alert seq ${c.f.seq}: 2 of 3 approvals, both made up` };
 }
 
 export const hex = (n: number) => n.toString(16).toUpperCase().padStart(4, '0');

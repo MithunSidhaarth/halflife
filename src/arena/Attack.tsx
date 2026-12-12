@@ -6,7 +6,7 @@ import type { Bus } from '../halflife/net/bus';
 import { parse } from '../halflife/runtime/proto';
 import { netBus, roomCode, useNow } from '../halflife/ui/session';
 import {
-  ATTACKS, capture, early, forge, forgeV0, readBeacon, reconEpoch, recoverV0, replay, stolen, tamper,
+  ATTACKS, capture, early, forge, forgeQuorum, forgeV0, isQuorum, readBeacon, reconEpoch, recoverV0, replay, stolen, tamper,
   type AttackKind, type Capture, type Recon,
 } from './attacks';
 import { V_COLOR } from './Arena';
@@ -198,6 +198,12 @@ function Deck({ c }: { c: Console }) {
       return c.fire(k, x.wire, x.note);
     }
     if (k === 'break') return setBreakOpen(true);
+    if (k === 'quorum') {
+      const q = c.tape.find(isQuorum);
+      if (!q) return;
+      const x = forgeQuorum(q);
+      return c.fire(k, x.wire, x.note);
+    }
     if (k === 'jam') return c.fire(k, null, 'asked the arena radio to drop 60% of frames for 8 s');
   };
 
@@ -268,7 +274,7 @@ function Deck({ c }: { c: Console }) {
       {/* attacks */}
       <div className="mt-5 grid grid-cols-2 gap-2.5">
         {ATTACKS.map((a) => {
-          const ok = a.needs === 'capture' ? !!cap : a.needs === 'recon' || a.needs === 'v0' ? !!r : true;
+          const ok = a.needs === 'quorum' ? c.tape.some(isQuorum) : a.needs === 'capture' ? !!cap : a.needs === 'recon' || a.needs === 'v0' ? !!r : true;
           return (
             <button
               key={a.kind}
