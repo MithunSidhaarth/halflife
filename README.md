@@ -69,6 +69,17 @@ A seeded fuzzer throws random arrivals, failed sends, clock jumps, capacities an
 
 ![The proof drawer](docs/media/proof.jpg)
 
+## Live mode: real phones, real airplane mode
+
+The simulator proves the rules. Live mode shows them on real devices, with a real network as the signal window.
+
+1. On the laptop, open `/?mode=hub`. This is the city hub. It shows every device, what arrived, and every receipt for a dropped message.
+2. On each phone, open `/?mode=device`. The phone runs the same `Scheduler` on its monotonic clock (`performance.now()`) and sends to the hub over HTTPS.
+3. Turn on airplane mode. The window closes. Messages keep forming and their fuses keep burning. Turn it off, and the phone sends the most important message that can still make it first. Anything that expired while offline is reported to the hub as a drop receipt once the link is idle.
+4. No phones to hand? Click **+5 virtual devices** on the hub. They run the same code in the browser tab, with a link that drops for 3 to 10 s at a time.
+
+A device's link state is `navigator.onLine` plus whether its last request succeeded. The hub stores devices, delivered messages and drop receipts in three Supabase tables through the publishable key, so there is no server of our own.
+
 ## Explainer video and pitch
 
 - **Explainer video** (95 s, 1080p): [video/explainer.mp4](video/explainer.mp4). It's built in [Remotion](https://www.remotion.dev/) from the source in `video/`.
@@ -86,7 +97,7 @@ A seeded fuzzer throws random arrivals, failed sends, clock jumps, capacities an
             └───────────────────────────────────────┬───────────────────────────────────────────┘
                                                     │ same code
                            ┌────────────────────────┴────────────────────────┐
-                    src/ui (React)                                    vitest
+                    src/ui, src/live (React)                          vitest
              timeline · queue · Why panel ·                 sponsor tests · rules ·
              duel · proof · injector                         duel · 200k-event fuzz
 ```
@@ -98,7 +109,7 @@ The core has no timers and no I/O, so the exact code the tests check is the code
 ```bash
 npm i
 npm run dev        # app on http://localhost:5173
-npx vitest run     # 11 tests: 5 sponsor scenarios, rules, duel, 200k-event fuzz
+npx vitest run     # 12 tests: 5 sponsor scenarios, rules, duel, 200k-event fuzz, live engine
 npm run build
 ```
 
@@ -106,7 +117,7 @@ Deep links for recording: `?view=duel&t=8000&play=0`. The views are `priority`, 
 
 Keys: space to play or pause, `r` to restart, `1` to `5` for the tests, `d` for the duel, `p` for the proof.
 
-Stack: React 19, TypeScript, Vite, Tailwind, Framer Motion. Everything runs in the browser with no backend, and it installs as a PWA.
+Stack: React 19, TypeScript, Vite, Tailwind, Framer Motion. The simulator runs entirely in the browser and installs as a PWA. Live mode uses Supabase as the hub's receiver.
 
 ## Next
 
