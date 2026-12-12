@@ -3,7 +3,7 @@
 - Deck: https://claude.ai/artifact/5q7UTDCGTHnG8fyrtnawyD
 - Demo script doc: https://claude.ai/artifact/B1y5oHDm42JrSyCzDCxrXZ
 
-Still open: [app URL], [team name], heal-time and delivery figures on slide 11, EMBER v2 round count on slide 12. Crowd quorum (slide 6) is marked in build; siren sound not claimed until it lands.
+Still open: [app URL], [team name], heal-time and delivery figures on slide 11, EMBER v2 round count on slide 12.
 
 ## Slide text
 
@@ -83,18 +83,18 @@ Keys erased 10–11 s after a message forms · reverse key in the hub beacon eac
 > Notes: Two hash chains do the work. The forward chain gives every message a key that each honest node erases ten seconds after the message was born. That is expiry and forward secrecy in one move. The reverse chain is disclosed by the hub one link per second, so a broadcast scheduled for second eight is encrypted under a key that literally does not exist on any phone until second eight. Clock skew is handled by hub time beacons with a one-second tolerance.
 
 ### 6. quorum
-The edge · crowd quorum release · in build
+The edge · crowd quorum release
 [diagram]
 No single device can set off a city.
-An EVACUATE fires only when k of n nearby phones combine their key shares inside its window. Then every phone in range lights up and vibrates as the alarm.
+An EVACUATE fires only when k of n nearby phones combine their key shares inside its window. Then every phone becomes the siren: one wail, one amber strobe, on the same instant.
 A PERSON APPROVES
-Guardian phones show “EVACUATE requested, hold to approve”. A held press releases the share.
+Each guardian phone shows the order and a countdown. Holding the ring for 0.7 s releases its share.
 ONE STOLEN PHONE
-One share, outside a quorum, opens nothing. Forged shares fail the tag: QUORUM FAIL.
-Design: 3 of 5 guardians (2 of 3 with fewer), Shamir over GF(256) · being built; show live only if it has landed
+Approves alone: nothing opens, no siren. Forged shares: QUORUM FAIL. No quorum in 10 s: keys erased.
+3 of 5 guardians (2 of 3 with fewer) · Shamir over GF(256) · judge test X5 passes live
 06
 
-> Notes: This is the idea that makes HALF-LIFE different, and it is still being built, so check before presenting whether it runs live. If it does, demo it; if not, present it as the next step that the frame and key chains were designed for. The key that unlocks an evacuation isn’t held by any one device: nearby guardian phones each hold a share, and a person on each must hold to approve. Only when enough shares combine inside the window does the command fire, so a stolen phone, a rogue insider or a replayed recording can’t trigger the city alone.
+> Notes: This is the heart of HALF-LIFE. The key that unlocks an evacuation isn’t held by any one device. Up to five guardian phones each get a share, and a person on each has to hold to approve. Only when three of them combine inside the ten-second window does the key form, and then every phone in the room fires its siren together, timed off the hub’s clock. A stolen phone approving alone opens nothing, forged shares show QUORUM FAIL, and if the quorum doesn’t arrive in time the keys are erased.
 
 ### 7. edge
 Why this didn’t exist
@@ -122,7 +122,7 @@ T1 · PS1 Link | Discovery, framing, ACK and retransmit, unreachable, reconnect,
 T1 · PS2 Scheduler | Priority, formation time, 10 s expiry, scheduled broadcast, capacity | The tested Lastcall scheduler, with expiry and schedule enforced by the keys
 T1 · PS3 Resilience | No hidden spec: judged on recovery | Audience phones as streetlights; rows go dark, the network heals on a live chart
 T2 · PS1 Cipher | Original cipher, swap with a rival team, attack, measure | EMBER: weak v0 broken live, v2 holds; timed against AES-GCM
-Registered under Track 1 PS2 · 30 unit tests pass · judge console: 15 of 16 tests automatic, T4 needs a real airplane mode
+Registered under Track 1 PS2 · 57 automated tests · judge console runs every test live; T4 needs a real airplane mode
 08
 
 > Notes: This is the slide for the judging sheet. We registered under the scheduler track, because its five tests are already passing. But the same frame and the same app also cover the link protocol, the resilience statement and the cipher challenge. Walk down the right-hand column: every cell is something you will see live in the next few minutes.
@@ -219,7 +219,7 @@ Every attack is a button on the rival’s phone (?hl=attack); results show live 
 EMBER-v2 outcomes covered by unit tests
 13
 
-> Notes: The cipher challenge says teams will swap algorithms and attack each other, so we built the arena and give its seven attacks to the rival team. Start with Break EMBER-0: one 32-byte known plaintext recovers the weak cipher’s key. Then the same team throws everything at v2. A replay is caught as a duplicate and then fails with KEY ERASED, bit-flips and forgeries fail the tag, sending a scheduled order early fails because its key doesn’t exist yet, a stolen insider key gets that phone evicted while everyone re-keys, and jamming only costs retries before the link heals.
+> Notes: The cipher challenge says teams will swap algorithms and attack each other, so we built the arena and give its seven attacks to the rival team. Start with Break EMBER-0: one 32-byte known plaintext recovers the weak cipher’s key. Then the same team throws everything at v2. A replay is caught as a duplicate and then fails with KEY ERASED, bit-flips and forgeries fail the tag, sending a scheduled order early fails because its key doesn’t exist yet, a stolen insider key gets that phone evicted while everyone re-keys, and jamming that drops 60 percent of the radio for eight seconds still lets alerts land through ACKs, retries and repair.
 
 ### 14. metrics
 Lightweight, measured
@@ -248,11 +248,11 @@ Measured in Node 22, 48-byte payload · weak EMBER-0: 0.56 µs
 
 ### 15. moment
 The demo moment
-Lights down. The room becomes the alarm.
-EVACUATE sits on the big screen as bytes no one can read. At its second the key is released, and every phone in the room lights up and vibrates while the city view flashes. Then a rival replays it, and nothing happens: KEY ERASED
-.
+Lights down. The room becomes the siren.
+EVACUATE sits on the big screen as bytes no one can read. A stolen phone approves alone: silence
+. Then three guardians in the room hold to approve, the key forms, and every phone wails and strobes amber on the same instant.
 
-> Notes: Describe it, then do it. The scheduled EVACUATE is on the hub as ciphertext. When its second arrives the hub releases the key and every streetlight phone lights up and vibrates in a wave, with the city view flashing on the big screen. Then hand the rival team the replay. By then every honest node has erased the key, so the replay fails everywhere. If crowd quorum has landed in the build, run the quorum release here instead.
+> Notes: Describe it, then do it. The scheduled EVACUATE is on the hub as ciphertext. First the rival team approves from a single stolen phone: nothing opens and nobody’s siren sounds. Then three guardians in the audience hold to approve. When the third approval lands, the hub sets one fire instant about 0.7 seconds ahead, and every phone wails, strobes amber and vibrates together. Then a replay: KEY ERASED.
 
 ### 16. honest
 What we claim, and what we don’t
@@ -292,7 +292,7 @@ KEY CHAINS
 Erase and disclose
 FRAMING
 Seq window, CRC
-React + TypeScript · 30 unit tests · repo: github.com/MithunSidhaarth/lastcall
+React + TypeScript · 57 automated tests · repo: github.com/MithunSidhaarth/lastcall
 17
 
 > Notes: Three views of one app: the hub on the big screen, a node on every phone, and the arena and attack console for the rival team. They all talk through one transport interface. Tonight it is Supabase realtime, but the cores don’t know that, so the same code could sit on a UART or a radio. Underneath are four small cores: the scheduler we already proved, the cipher in both versions, the key chains and the framing.

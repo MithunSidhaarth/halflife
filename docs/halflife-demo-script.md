@@ -10,7 +10,8 @@ Three roles: the **driver** runs the hub on the projector, the **speaker** talks
 - Projector: the hub at `[app URL]/?hl=hub`, join QR visible. Deck in a second tab.
 - Rival team: a phone on the attack console at `[app URL]/?hl=attack`, set to EMBER-0, with the arena at `[app URL]/?hl=arena` on a second screen if available.
 - Two spare phones already joined at `[app URL]/?hl=node`, one for the judge, one backup.
-- Check on main whether crowd quorum and siren sound have landed. If not, run the climax's fallback below. If sound has landed, ask the audience to turn their volume up; the **Light up** tap on joining unlocks it. iPhones don't vibrate.
+- Ask the audience to turn their volume up and flip the iPhone silent switch off; the **Light up** tap on joining unlocks sound. Only Android phones vibrate.
+- Pick three audience members near the front as guardians; real phones are chosen as guardians first.
 - Schedule the EVACUATE for about 1:50 into the talk, so it fires during the climax.
 - Fallback: the pre-recorded full run, cued in a third tab.
 
@@ -36,10 +37,10 @@ Three roles: the **driver** runs the hub on the projector, the **speaker** talks
 ## 1:35 to 2:20 · The climax: the room becomes the siren (slides 6 and 15)
 
 1. Lights down if possible. Point at the scheduled EVACUATE on the hub. "That's a real evacuation order, sitting there as bytes nobody can read. Its key doesn't exist yet, and no single phone could make it."
-2. **The attack first.** The rival team fires the stolen phone. One share isn't a quorum, so nothing opens. "Silence." They try forged shares: every phone shows **QUORUM FAIL**. They replay an old command. "Key erased. Silence."
-3. **The real release.** Guardian phones show "EVACUATE requested, hold to approve". "Three of you: press and hold." The live quorum bar fills on the hub and on every phone. At 3 of 5 the key forms, and about 0.7 seconds later every phone in the room lights up and vibrates on the same instant (and sounds, once siren audio has landed).
+2. **The attack first.** The rival team fires the stolen phone. One share isn't a quorum, so nothing opens. "Silence." They try forged shares: every phone shows **QUORUM FAIL** and the command stays sealed. They replay an old command. "Key erased. Silence."
+3. **The real release.** Each guardian phone shows a full-screen "Guardian request" with the order and a countdown. "Guardians: hold the ring." The hub's quorum panel ticks each tile, and every other phone shows "sealed · waiting for the crowd" with progress dots. At the third approval the hub sets one fire instant about 0.7 seconds ahead, and every phone wails, strobes amber and vibrates at the same moment.
 4. Pause. Let it land. "Three people in this room just agreed to evacuate it. One thief couldn't."
-5. **Fallback if quorum hasn't landed:** skip steps 2 and 3. Let the EVACUATE's second arrive: the hub releases the key, every phone lights up and vibrates, the city view flashes. Then the rival replays it: **KEY ERASED**. Present quorum from slide 6 as the next step.
+5. **If guardians freeze:** virtual guardians auto-approve within a few seconds unless the hub has turned that off. **If no quorum arrives in 10 s:** the command dies and its keys are erased, which is also a point worth making.
 
 ## 2:20 to 2:45 · The cipher, broken and fixed (slides 12 and 13)
 
