@@ -1,0 +1,200 @@
+import clsx from 'clsx';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { fetchFleet, type DeviceRow, type DropRow, type MessageRow } from './net';
+import { DeviceEngine } from './engine';
+import { pc } from '../ui/lib';
+
+const t = (s: string) => new Date(s).getTime();
+const ONLINE_MS = 8000;
+
+/** Virtual devices: the same engine as a phone, in this tab, sending real requests through a flaky link. */
+function spawnVirtual(n: number, start: number) {
+  const out: DeviceEngine[] = [];
+  for (let i = 0; i < n; i++) {
+    let up = Math.random() < 0.5;
+    let flipAt = Date.now() + 1000 + Math.random() * 4000;
+    const gate = () => {
+      if (Date.now() > flipAt) {
+        up = !up;
+        flipAt = Date.now() + (up ? 1500 + Math.random() * 3000 : 3000 + Math.random() * 7000);
+      }
+      return up;
+    };
+    const id = `sim-${Math.random().toString(36).slice(2, 6)}`;
+    const e = new DeviceEngine({ deviceId: id, name: `node-${String(start + i + 1).padStart(2, '0')}`, linkGate: gate, capacity: 10 });
+    e.start();
+    const traffic = setInterval(() => {
+      const r = Math.random();
+      if (r < 0.03) e.form({ label: 'IMPACT detected', priority: 7, kind: 'broadcast' });
+      else if (r < 0.1) e.form({ label: `water level ${(3.5 + Math.random() * 1.5).toFixed(2)} m`, priority: 6, kind: 'unicast', dest: 'hub' });
+      else if (r < 0.14) e.form({ label: 'status to all nodes', priority: 3, kind: 'broadcast', scheduledInMs: 3000 + Math.random() * 4000 });
+      else e.form({ label: `telemetry ${(18 + Math.random() * 4).toFixed(1)} °C`, priority: 1 + Math.floor(Math.random() * 2), kind: 'unicast', dest: 'hub', size: 24 });
+    }, 700 + Math.random() * 900);
+    const stop = e.stop.bind(e);
+    e.stop = () => { clearInterval(traffic); stop(); };
+    out.push(e);
+  }
+  return out;
+}
+
+export default function Hub() {
+  const [data, setData] = useState<{ devices: DeviceRow[]; messages: MessageRow[]; drops: DropRow[] } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const virtual = useRef<DeviceEngine[]>([]);
+  const [vCount, setVCount] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    const pull = () => fetchFleet().then((d) => { if (alive) { setData(d); setErr(null); setNow(Date.now()); } }).catch((e) => alive && setErr(String(e)));
+    pull();
+    const iv = setInterval(pull, 1000);
+    return () => { alive = false; clearInterval(iv); virtual.current.forEach((e) => e.stop()); };
+  }, []);
+
+  const addVirtual = (n: number) => {
+    virtual.current.push(...spawnVirtual(n, virtual.current.length));
+    setVCount(virtual.current.length);
+  };
+  const stopVirtual = () => {
+    virtual.current.forEach((e) => e.stop());
+    virtual.current = [];
+    setVCount(0);
+  };
+
+  const devices = data?.devices ?? [];
+  const online = devices.filter((d) => d.last_seen && now - t(d.last_seen) < ONLINE_MS);
+  const msgs = data?.messages ?? [];
+  const crit = msgs.filter((m) => m.priority >= 6);
+  const ages = crit.map((m) => t(m.sent_at) - t(m.formed_at)).sort((a, b) => a - b);
+  const median = ages.length ? ages[Math.floor(ages.length / 2)] : null;
+  const late = msgs.filter((m) => t(m.sent_at) >= t(m.deadline)).length;
+  const early = msgs.filter((m) => m.scheduled_at && t(m.sent_at) < t(m.scheduled_at)).length;
+  const totalSent = devices.reduce((a, d) => a + d.sent, 0);
+  const totalDropped = devices.reduce((a, d) => a + d.dropped, 0);
+
+  return (
+    <div className="mx-auto max-w-[1480px] px-5 pb-20 pt-6 md:px-10">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
+        <div className="flex items-baseline gap-3">
+          <a href="/" className="font-display text-xl font-semibold tracking-tight">lastcall</a>
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber">city hub · live</span>
+        </div>
+        <div className="flex items-center gap-2 font-mono text-[11px]">
+          <span className="text-mute">{err ? <span className="text-ember">receiver unreachable</span> : 'polling every 1 s'}</span>
+          <a href="/?mode=device" target="_blank" rel="noreferrer" className="rounded-md border border-line px-3 py-1.5 text-soft hover:text-paper">open a device ↗</a>
+          <button type="button" onClick={() => addVirtual(5)} className="rounded-md bg-paper px-3 py-1.5 text-ink hover:bg-amber">+5 virtual devices</button>
+          {vCount > 0 && <button type="button" onClick={stopVirtual} className="rounded-md border border-line px-3 py-1.5 text-soft hover:text-paper">stop {vCount}</button>}
+        </div>
+      </header>
+
+      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-6 mt-6">
+        <Kpi k="devices online" v={`${online.length}`} sub={`${devices.length} seen`} />
+        <Kpi k="delivered" v={totalSent.toLocaleString()} sub="all devices" />
+        <Kpi k="dropped on device" v={totalDropped.toLocaleString()} sub="with reasons" />
+        <Kpi k="critical, median age" v={median === null ? '—' : `${(median / 1000).toFixed(2)} s`} sub={`P6+ · last ${crit.length}`} tone="amber" />
+        <Kpi k="sent after deadline" v={String(late)} sub={`of last ${msgs.length}`} tone={late ? 'bad' : 'ok'} />
+        <Kpi k="broadcast sent early" v={String(early)} sub={`of last ${msgs.length}`} tone={early ? 'bad' : 'ok'} />
+      </section>
+
+      <section className="mt-8">
+        <Title text="Fleet" right="phones and virtual nodes, each with its own queue" />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <AnimatePresence initial={false}>
+            {devices.slice(0, 24).map((d) => {
+              const on = !!d.last_seen && now - t(d.last_seen) < ONLINE_MS;
+              return (
+                <motion.div key={d.device_id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className={clsx('rounded-lg border p-3', on ? 'border-sky/30 bg-panel' : 'border-line bg-panel/50')}>
+                  <div className="flex items-center gap-2">
+                    <span className={clsx('h-2 w-2 rounded-full', on ? 'bg-sky' : 'bg-mute')} />
+                    <span className="truncate font-display text-[15px] font-medium">{d.name}</span>
+                    {d.device_id.startsWith('sim-') ? <span className="ml-auto font-mono text-[9px] text-mute">virtual</span> : <span className="ml-auto font-mono text-[9px] text-amber">phone</span>}
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 font-mono text-[10px] text-soft">
+                    <span>q {d.queue_len}</span><span className="text-sky">✓ {d.sent}</span><span className="text-amber">× {d.dropped}</span>
+                  </div>
+                  <div className="mt-1 font-mono text-[9px] text-mute">{on ? 'online' : d.last_seen ? `silent ${Math.round((now - t(d.last_seen)) / 1000)} s` : ''}</div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+          {devices.length === 0 && <div className="col-span-full rounded-lg border border-dashed border-line p-6 text-[13px] text-soft">No devices yet. Open the device page on a phone, or add virtual devices.</div>}
+        </div>
+      </section>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <section className="min-w-0 rounded-xl border border-line bg-panel p-5">
+          <Title text="Arrivals" right="what actually reached the hub" />
+          <div className="grid grid-cols-[2.5rem_6rem_1fr_4.5rem_3rem] gap-x-3 border-b border-line pb-2 font-mono text-[9px] uppercase tracking-[0.16em] text-mute">
+            <span>pri</span><span>device</span><span>message</span><span className="text-right">age sent</span><span className="text-right">tries</span>
+          </div>
+          <ol className="max-h-[560px] overflow-hidden">
+            <AnimatePresence initial={false}>
+              {msgs.slice(0, 40).map((m) => {
+                const age = t(m.sent_at) - t(m.formed_at);
+                const name = devices.find((d) => d.device_id === m.device_id)?.name ?? m.device_id;
+                return (
+                  <motion.li key={m.device_id + m.msg_id} layout initial={{ opacity: 0, backgroundColor: 'rgba(255,159,67,0.15)' }} animate={{ opacity: 1, backgroundColor: 'rgba(0,0,0,0)' }} transition={{ duration: 0.8 }} className="grid grid-cols-[2.5rem_6rem_1fr_4.5rem_3rem] items-center gap-x-3 border-b border-line/50 py-1.5 font-mono text-[11px]">
+                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: pc(m.priority) }} />P{m.priority}</span>
+                    <span className="truncate text-soft">{name}</span>
+                    <span className={clsx('truncate', m.priority >= 6 ? 'text-amber' : 'text-paper')}>{m.label}{m.kind === 'broadcast' && <span className="text-sky"> · all</span>}</span>
+                    <span className="text-right tabular text-paper">{(age / 1000).toFixed(2)} s</span>
+                    <span className={clsx('text-right', m.attempts > 1 ? 'text-amber' : 'text-mute')}>{m.attempts}</span>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ol>
+        </section>
+
+        <section className="min-w-0 rounded-xl border border-line bg-panel p-5">
+          <Title text="Drop receipts" right="what devices gave up on, and why" />
+          <ol className="max-h-[560px] space-y-2 overflow-hidden">
+            <AnimatePresence initial={false}>
+              {(data?.drops ?? []).slice(0, 20).map((d) => {
+                const name = devices.find((x) => x.device_id === d.device_id)?.name ?? d.device_id;
+                return (
+                  <motion.li key={d.device_id + d.msg_id} layout initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="border-b border-line/50 pb-2 font-mono text-[11px]">
+                    <div className="flex gap-2">
+                      <span className={clsx('uppercase', d.type === 'expire' ? 'text-amber' : 'text-ember')}>{d.type}</span>
+                      <span className="text-paper">P{d.priority} {d.label}</span>
+                      <span className="ml-auto text-mute">{name}</span>
+                    </div>
+                    <div className="mt-0.5 text-mute">{d.reason}</div>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ol>
+        </section>
+      </div>
+
+      <p className="mt-10 max-w-3xl text-[12px] leading-relaxed text-mute">
+        Every row here is a real write to a Postgres receiver. Each device runs the Lastcall scheduler on its own clock and its own queue. Phones go
+        offline for real (airplane mode). Virtual nodes run the same code in this tab with a link that drops for 3 to 10 s at a time. Ingest is
+        idempotent on (device, message id), so a retry after a lost acknowledgement never double-counts. “Sent after deadline” and “broadcast sent early” are
+        checked by the hub from the rows themselves.
+      </p>
+    </div>
+  );
+}
+
+function Kpi({ k, v, sub, tone }: { k: string; v: string; sub?: string; tone?: 'ok' | 'bad' | 'amber' }) {
+  return (
+    <div className="bg-panel p-4">
+      <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-mute">{k}</div>
+      <div className={clsx('mt-1 font-display text-3xl font-medium tabular', tone === 'ok' ? 'text-ok' : tone === 'bad' ? 'text-ember' : tone === 'amber' ? 'text-amber' : 'text-paper')}>{v}</div>
+      {sub && <div className="font-mono text-[10px] text-mute">{sub}</div>}
+    </div>
+  );
+}
+
+function Title({ text, right }: { text: string; right?: string }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-mute">
+      <span>{text}</span>
+      {right && <span className="normal-case tracking-normal">{right}</span>}
+    </div>
+  );
+}
