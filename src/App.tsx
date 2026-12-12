@@ -10,10 +10,11 @@ import { Duel } from './ui/Duel';
 import { Proof } from './ui/Proof';
 import { Rules } from './ui/Rules';
 import { s2 } from './ui/lib';
+import { Hero } from './hero/Hero';
+import { Cursor, Marquee, Reveal } from './hero/fx';
 
 type View = string; // scenario key | 'duel' | 'proof'
 
-const REPO = 'https://github.com/MithunSidhaarth/lastcall';
 // Deep links for recording: ?view=duel&t=8000&play=0
 const params = new URLSearchParams(window.location.search);
 const START_T = Number(params.get('t') ?? 0);
@@ -60,34 +61,23 @@ export default function App() {
 
   return (
     <div className="mx-auto max-w-[1480px] px-5 pb-24 md:px-10">
-      {/* ---------- masthead ---------- */}
-      <header className="flex items-center justify-between border-b border-line py-5">
-        <div className="flex items-center gap-3">
-          <Mark />
-          <span className="font-display text-[19px] font-semibold tracking-tight">lastcall</span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.2em] text-mute md:inline">smart message queue scheduler</span>
-        </div>
-        <nav className="flex items-center gap-5 font-mono text-[11px] text-soft">
-          <a href="#rules" className="hover:text-paper">how it decides</a>
-          <a href={REPO} className="hover:text-paper" target="_blank" rel="noreferrer">source ↗</a>
-        </nav>
-      </header>
+      <Hero />
+      <Cursor />
+      <Marquee />
 
-      <section className="grid gap-8 py-12 md:grid-cols-[1.3fr_1fr] md:py-16">
-        <h1 className="font-display text-[clamp(2.2rem,4.6vw,4rem)] font-medium leading-[0.98] tracking-[-0.035em]">
-          A bridge sensor gets <span className="text-amber">three seconds</span> of signal.
-          <br />
-          <span className="text-soft">What should it say first?</span>
-        </h1>
-        <div className="self-end space-y-4 text-[15px] leading-relaxed text-soft">
-          <p>
-            Every message in Lastcall is born with a <span className="text-paper">10-second fuse</span>. Retries don't relight it.
-            Scheduled broadcasts stay locked until their time. When the window opens, the most important message that can still
-            make it goes first, and when the queue is full, the scheduler tells you exactly what it dropped and why.
-          </p>
-          <p className="font-mono text-[11px] text-mute">Track 1 · The Short Window · all five sponsor tests run live below</p>
-        </div>
-      </section>
+      <div id="lab" className="scroll-mt-4 pt-20 md:pt-28">
+        <Reveal>
+          <div className="mb-10 grid gap-6 md:grid-cols-[1fr_1fr] md:items-end">
+            <h2 className="font-display text-[clamp(2rem,4.4vw,3.6rem)] font-medium leading-[0.98] tracking-[-0.035em]">
+              The lab. <span className="text-soft">Five sponsor tests, one duel, a proof. All live.</span>
+            </h2>
+            <p className="max-w-md font-mono text-[11px] leading-relaxed text-mute md:justify-self-end">
+              Pick a test, scrub time, inject your own message, click any fuse to ask why it went when it did.
+              Keys: space play · r restart · 1–5 tests · d duel · p proof
+            </p>
+          </div>
+        </Reveal>
+      </div>
 
       {/* ---------- scenario rail ---------- */}
       <div className="sticky top-0 z-20 -mx-5 border-y border-line bg-ink/85 px-5 backdrop-blur md:-mx-10 md:px-10">
@@ -289,17 +279,6 @@ function Legend() {
       <span className={item}><span className="h-3 w-5 rounded-[3px] border border-amber/80 bg-amber/15" />cut off mid-frame</span>
       <span className={item}><span className="h-2 w-px bg-mute" />deadline</span>
     </div>
-  );
-}
-
-function Mark() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
-      <rect width="32" height="32" rx="7" fill="#171B22" stroke="#2A303A" />
-      <rect x="6" y="14" width="20" height="4" rx="2" fill="#2A303A" />
-      <rect x="6" y="14" width="11" height="4" rx="2" fill="#FF9F43" />
-      <circle className="ember" cx="17" cy="16" r="3" fill="#FFE3BF" style={{ transformOrigin: '17px 16px', transformBox: 'fill-box' }} />
-    </svg>
   );
 }
 
