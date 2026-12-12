@@ -87,6 +87,7 @@ export function City({ hub, fleet, selected, onSelect }: Props) {
       const alerts = [...hub.alerts.values()];
       const live = alerts.filter((a) => a.releasedAt && now < a.deadline + 600).pop();
       const pending = alerts.filter((a) => a.scheduledAt && !a.releasedAt && now < a.deadline && a.mode === 'v2').pop();
+      const guardRec = alerts.filter((a) => a.quorum && !a.quorum.firedAt && now < a.deadline).pop();
       const waveColor = live ? hexToRgb(live.mode === 'v0' ? '#FF3B5C' : PRIO_COLOR(live.prio)) : null;
 
       // links: parent edges of the BFS tree
@@ -238,6 +239,19 @@ export function City({ hub, fleet, selected, onSelect }: Props) {
           }
         }
 
+        const qrec = guardRec?.quorum?.guardians.find((g) => g.id === n.id);
+        if (qrec && guardRec) {
+          const ok = guardRec.quorum!.approvals.has(n.id);
+          const k = 0.5 + 0.5 * Math.sin(now / 150);
+          ctx.strokeStyle = ok ? 'rgba(92,200,255,0.95)' : `rgba(92,200,255,${0.3 + 0.4 * k})`;
+          ctx.lineWidth = ok ? 3 : 1.5;
+          ctx.beginPath();
+          ctx.arc(x, y, r0 + 7, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = '600 9px "JetBrains Mono", monospace';
+          ctx.fillStyle = 'rgba(92,200,255,0.9)';
+          ctx.fillText(ok ? '✓' : `#${qrec.x}`, x, y - r0 - 10);
+        }
         if (!n.virtual) {
           ctx.strokeStyle = 'rgba(242,238,230,0.85)';
           ctx.lineWidth = 1.2;

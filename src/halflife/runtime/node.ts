@@ -5,8 +5,9 @@
 import { Scheduler, type Message } from '../../core/scheduler';
 import { concat, enc, hex, put16, put32, u16, u32 } from '../core/bytes';
 import { v0Xor } from '../core/ember';
-import { ForwardChain, ReverseVerifier, messageKey } from '../core/chains';
-import { BROADCAST, F_V2, type Frame } from '../core/frame';
+import { ForwardChain, ReverseVerifier, messageKey, quorumKey } from '../core/chains';
+import { combine } from '../core/shamir';
+import { BROADCAST, F_QUORUM, F_V2, type Frame } from '../core/frame';
 import type { Bus } from '../net/bus';
 import {
   ACK_TIMEOUT_MS, HB_MS, HUB_TIMEOUT_MS, K, LIFETIME_MS, Observable, S, S_NAME, T, TX_SLOT_MS,
@@ -35,6 +36,31 @@ export interface Alert {
   zone?: number[];
   /** False when this light is outside the alert's zone (it ACKs but stays calm). */
   inZone: boolean;
+  /** Crowd-quorum command: k of n guardians must approve before anyone can open it. */
+  quorum?: { k: number; n: number };
+  /** Hub-clock instant when every phone sounds its siren together. */
+  fireAt?: number;
+}
+
+export interface GuardianReq {
+  alertSeq: number;
+  x: number;
+  k: number;
+  n: number;
+  share: Uint8Array;
+  text: string;
+  formedAt: number;
+  deadline: number;
+  approved: boolean;
+  autoAt?: number;
+}
+
+export interface QuorumState {
+  k: number;
+  n: number;
+  m: number;
+  fireAt?: number;
+  Q?: Uint8Array;
 }
 
 export interface SecEvent {
@@ -109,6 +135,10 @@ export class HLNode extends Observable {
   private joining = false;
   /** When true the node stops talking (virtual "pull the plug"). */
   muted = false;
+  readonly guardian = new Map<number, GuardianReq>(); // by alert seq
+  readonly quorum = new Map<number, QuorumState>(); // by alert seq
+  /** Virtual lights approve quorum requests by themselves after a human-ish pause. */
+  autoApprove = false;
   /** Cut off both ways but still running (judge test T4: both sides must notice). */
   isolated = false;
   /** Rogue mode (lab): uplinks carry a broken tag. */
@@ -177,6 +207,12 @@ export class HLNode extends Observable {
         this.security(S.HUB_LOST, `no beacon for ${((local - this.lastBeaconAt) / 1000).toFixed(1)} s`, false);
       }
       if (this.state === 'online' && local >= this.nextHbAt) this.heartbeat(local);
+      const hn0 = this.hubNow();
+      for (const [seq, g] of this.guardian) {
+        if (hn0 > g.deadline + 3000) this.guardian.delete(seq);
+        else if (this.autoApprove && !g.approved && g.autoAt && hn0 >= g.autoAt) this.approve(seq);
+      }
+      for (const [seq] of this.quorum) if (!this.guardian.has(seq) && ![...this.sealed.values()].some((l) => l[0].f.seq === seq) && this.quorum.get(seq)!.fireAt! + 15000 < hn0) this.quorum.delete(seq);
       this.uplinkLoop();
       this.trySealed();
       const hn = this.hubNow();
@@ -242,6 +278,31 @@ export class HLNode extends Observable {
 
   private send(w: Uint8Array) {
     if (!this.muted && !this.isolated) this.bus.send('up', w);
+  }
+
+  /** Guardian: release this phone's share of the quorum secret to the hub. */
+  approve(alertSeq: number) {
+    const g = this.guardian.get(alertSeq);
+    if (!g || g.approved || !this.kdev || this.state !== 'online') return false;
+    if (this.hubNow() >= g.deadline) return false;
+    g.approved = true;
+    const p = new Uint8Array(19);
+    put16(p, 0, alertSeq);
+    p[2] = g.x;
+    p.set(g.share, 3);
+    const h = this.head(T.APPROVE, 7);
+    const wire = wireOf(this.seal(h, p));
+    this.send(wire);
+    // approvals matter: send it twice, the hub ignores the copy
+    setTimeout(() => this.send(asRetransmit(wire)), 400);
+    this.changed();
+    return true;
+  }
+
+  pendingApproval(): GuardianReq | null {
+    const hn = this.hubNow();
+    for (const g of this.guardian.values()) if (hn < g.deadline && !this.quorum.get(g.alertSeq)?.Q) return g;
+    return null;
   }
 
   private heartbeat(local: number) {
@@ -321,6 +382,42 @@ export class HLNode extends Observable {
         const e = u32(pt, 0);
         this.chains.push(new ForwardChain(pt.slice(4, 20), e));
         this.ack(f, 0);
+        return;
+      }
+      case T.SHARE: {
+        if (!this.kdev || this.dedup(f)) return;
+        const pt = openFrame(this.kdev, f);
+        if (!pt) return this.security(S.TAG_FAIL, 'forged quorum share');
+        this.markSeen(f);
+        const alertSeq = u16(pt, 0);
+        const formed = this.hub.t0 + f.epoch * 1000 + f.ms;
+        if (!this.guardian.has(alertSeq))
+          this.guardian.set(alertSeq, {
+            alertSeq, x: pt[2], k: pt[3], n: pt[4], share: pt.slice(5, 21), text: new TextDecoder().decode(pt.subarray(21)),
+            formedAt: formed, deadline: formed + LIFETIME_MS, approved: false, autoAt: this.hubNow() + 700 + Math.random() * 2600,
+          });
+        this.ack(f, 0);
+        this.changed();
+        return;
+      }
+      case T.QUORUM: {
+        const p = f.payload;
+        if (p.length < 7) return;
+        const alertSeq = u16(p, 0);
+        const k = p[2];
+        const n = p[3];
+        const m = p[4];
+        const delta = u16(p, 5);
+        const formed = this.hub.t0 + f.epoch * 1000 + f.ms;
+        const prev = this.quorum.get(alertSeq);
+        const st: QuorumState = { k, n, m: Math.max(m, prev?.m ?? 0), fireAt: delta ? formed + delta : prev?.fireAt, Q: prev?.Q };
+        if (m >= k && !st.Q && 7 + m * 17 <= p.length) {
+          const shares = Array.from({ length: m }, (_, i) => ({ x: p[7 + i * 17], y: p.slice(8 + i * 17, 24 + i * 17) }));
+          st.Q = combine(shares.slice(0, k));
+        }
+        this.quorum.set(alertSeq, st);
+        this.trySealed();
+        this.changed();
         return;
       }
       case T.EVICT: {
@@ -490,6 +587,18 @@ export class HLNode extends Observable {
       const s0 = list[0];
       const r = s0.f.epoch + s0.f.rel;
       if (this.rver.latest < r) continue;
+      const isQ = (s0.f.flags & F_QUORUM) !== 0;
+      const q = isQ ? this.quorum.get(s0.f.seq) : undefined;
+      if (isQ && !q?.Q) {
+        // still waiting for the crowd; dies with its keys like everything else
+        if (this.hubNow() - (this.hub.t0 + s0.f.epoch * 1000 + s0.f.ms) > LIFETIME_MS) {
+          this.sealed.delete(k);
+          this.dropPreview(s0.f);
+          this.counts.expired++;
+          this.security(S.EXPIRED, `quorum never reached for seq ${s0.f.seq}`, false);
+        }
+        continue;
+      }
       this.sealed.delete(k);
       for (const s of list) {
         if (this.dedup(s.f)) break;
@@ -501,34 +610,51 @@ export class HLNode extends Observable {
           this.security(S.KEY_ERASED, `key gone before release`);
           continue;
         }
+        if (isQ) {
+          const ok = this.openBroadcast(s.f, s.wire, F, R, formed, this.clock(), q!.Q, q!.fireAt);
+          if (!ok) {
+            // wrong shares (forged quorum frame): keep the command sealed, forget the bad Q
+            q!.Q = undefined;
+            this.sealed.set(k, list);
+          }
+          break;
+        }
         this.openBroadcast(s.f, s.wire, F, R, formed, this.clock());
       }
     }
   }
 
-  private openBroadcast(f: Frame, wire: Uint8Array, F: Uint8Array, R: Uint8Array, formed: number, local: number) {
-    const pt = openFrame(messageKey(F, R), f);
+  private openBroadcast(f: Frame, wire: Uint8Array, F: Uint8Array, R: Uint8Array, formed: number, local: number, Q?: Uint8Array, fireAt?: number): boolean {
+    const pt = openFrame(Q ? quorumKey(F, R, Q) : messageKey(F, R), f);
     if (!pt) {
       this.counts.tagFail++;
+      if (Q) {
+        this.security(S.QUORUM_FAIL, `shares for seq ${f.seq} rebuild the wrong key`);
+        return false;
+      }
       this.dropPreview(f);
-      return this.security(S.TAG_FAIL, `broadcast seq ${f.seq} failed its tag`);
+      this.security(S.TAG_FAIL, `broadcast seq ${f.seq} failed its tag`);
+      return false;
     }
     if (this.hubNow() - formed > LIFETIME_MS) {
       this.counts.expired++;
       this.dropPreview(f);
-      return this.security(S.EXPIRED, `formed ${((this.hubNow() - formed) / 1000).toFixed(1)} s ago`);
+      this.security(S.EXPIRED, `formed ${((this.hubNow() - formed) / 1000).toFixed(1)} s ago`);
+      return true;
     }
     this.markSeen(f);
     const d = readData(pt);
     this.ack(f, d.msgId);
     this.counts.processed++;
-    this.show(d.msgId, d.text, f, formed, local, 'broadcast', wire, false, d.zone);
+    this.show(d.msgId, d.text, f, formed, local, 'broadcast', wire, false, d.zone, Q ? fireAt : undefined);
+    return true;
   }
 
   private preview(f: Frame, formed: number, local: number, r: number) {
     this.alerts.unshift({
       msgId: -f.seq, text: '', prio: f.prio, formedAt: formed, deadline: formed + LIFETIME_MS, receivedAt: local, openedAt: null,
       releaseAt: this.hub!.t0 + r * 1000, state: 'sealed', cipherHex: hex(f.payload), via: 'broadcast', v0: false, hop: this.hop, inZone: true,
+      quorum: f.flags & F_QUORUM ? { k: 0, n: 0 } : undefined,
     });
     this.trim();
     this.changed();
@@ -539,7 +665,7 @@ export class HLNode extends Observable {
     if (i >= 0) this.alerts.splice(i, 1);
   }
 
-  private show(msgId: number, text: string, f: Frame, formed: number, local: number, via: Alert['via'], _wire: Uint8Array, v0: boolean, zone?: number[]) {
+  private show(msgId: number, text: string, f: Frame, formed: number, local: number, via: Alert['via'], _wire: Uint8Array, v0: boolean, zone?: number[], fireAt?: number) {
     const sealedIdx = this.alerts.findIndex((a) => a.msgId === -f.seq);
     const replayed = this.seenMsg.has(msgId);
     if (!v0 && replayed) return; // app-level dedup of repair copies
@@ -548,6 +674,9 @@ export class HLNode extends Observable {
       msgId, text, prio: f.prio, formedAt: formed, deadline: formed + LIFETIME_MS, receivedAt: local, openedAt: local,
       releaseAt: this.hub!.t0 + (f.epoch + f.rel) * 1000, state: 'open', cipherHex: hex(f.payload), via, v0, hop: this.hop, replayed: v0 && replayed,
       zone, inZone: !zone || zone.includes(this.seat),
+      quorum: f.flags & F_QUORUM ? { k: this.quorum.get(f.seq)?.k ?? 0, n: this.quorum.get(f.seq)?.n ?? 0 } : undefined,
+      // siren sync: quorum commands carry the hub's fire instant; others fire 400 ms after their key release
+      fireAt: fireAt ?? this.hub!.t0 + (f.epoch + f.rel) * 1000 + 400,
     };
     if (sealedIdx >= 0) this.alerts.splice(sealedIdx, 1, a);
     else this.alerts.unshift(a);

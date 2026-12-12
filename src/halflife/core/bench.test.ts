@@ -3,7 +3,7 @@ import { random } from './bytes';
 import { avalanche, seal, open, v0Xor } from './ember';
 
 test('bench', async () => {
-  const key = random(16), n = random(12), ad = random(21), pt = random(48);
+  const key = random(16), n = random(12) as Uint8Array<ArrayBuffer>, ad = random(21) as Uint8Array<ArrayBuffer>, pt = random(48) as Uint8Array<ArrayBuffer>;
   const N = 20000;
   for (let i = 0; i < 2000; i++) seal(key, n, ad, pt);
   let t = performance.now();
@@ -16,7 +16,7 @@ test('bench', async () => {
   t = performance.now();
   for (let i = 0; i < N; i++) v0Xor(key, i, pt);
   const e0 = ((performance.now() - t) * 1000) / N;
-  const k = await crypto.subtle.importKey('raw', random(16), 'AES-GCM', false, ['encrypt']);
+  const k = await crypto.subtle.importKey("raw", random(16) as Uint8Array<ArrayBuffer>, 'AES-GCM', false, ['encrypt']);
   for (let i = 0; i < 500; i++) await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n, additionalData: ad }, k, pt);
   t = performance.now();
   for (let i = 0; i < 5000; i++) await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n, additionalData: ad }, k, pt);

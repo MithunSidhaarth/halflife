@@ -39,6 +39,12 @@ export function netBus(room: string, subscribe: Dir[]): Bus & { state?: string }
 export class Fleet {
   readonly nodes: HLNode[] = [];
   private n = 0;
+  /** Virtual guardians approve quorum requests by themselves (0.7-3.3 s, like people). */
+  autoApprove = true;
+  setAuto(v: boolean) {
+    this.autoApprove = v;
+    for (const x of this.nodes) x.autoApprove = v;
+  }
   readonly bus: MemoryBus;
   constructor(bus: MemoryBus) {
     this.bus = bus;
@@ -47,6 +53,7 @@ export class Fleet {
     for (let i = 0; i < count; i++) {
       this.n++;
       const node = new HLNode(this.bus, { name: `Light ${String(this.n).padStart(2, '0')}`, virtual: true });
+      node.autoApprove = this.autoApprove;
       await node.start(100);
       this.nodes.push(node);
     }

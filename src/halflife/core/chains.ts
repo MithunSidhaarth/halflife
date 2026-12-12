@@ -29,6 +29,8 @@ export const KEEP_EPOCHS = 11; // F[e] survives epochs e..e+10, erased when e+11
 export const stepF = (f: Uint8Array) => hash(concat(TAG_F, f));
 export const stepR = (r: Uint8Array) => hash(concat(TAG_R, r));
 export const messageKey = (f: Uint8Array, r: Uint8Array) => hash(concat(TAG_K, f, r));
+/** Crowd-quorum commands: also needs Q, which only k phones together can rebuild. */
+export const quorumKey = (f: Uint8Array, r: Uint8Array, q: Uint8Array) => hash(concat(TAG_K, f, r, Uint8Array.of(0x51), q));
 
 /** Hub side: the full reverse chain, precomputed (N hashes, ~ms). */
 export class ReverseChain {

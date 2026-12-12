@@ -129,3 +129,14 @@ describe('frames', () => {
     }
   });
 });
+
+import { combine, split } from './shamir';
+describe('Shamir GF(256)', () => {
+  test('any k of n recover the secret; k-1 do not', () => {
+    const s = random(16);
+    const sh = split(s, 3, 5);
+    expect(equal(combine([sh[0], sh[2], sh[4]]), s)).toBe(true);
+    expect(equal(combine([sh[3], sh[1], sh[0]]), s)).toBe(true);
+    expect(equal(combine([sh[0], sh[1]]), s)).toBe(false);
+  });
+});
