@@ -1,0 +1,273 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { KEEP_EPOCHS } from '../core/chains';
+import { HLNode, type Alert } from '../runtime/node';
+import { hex4 } from '../runtime/proto';
+import { enc } from '../core/bytes';
+import { PRIO_COLOR, netBus, roomCode, useLive, useNow } from './session';
+
+let node: HLNode | null = null;
+
+export default function NodePage() {
+  const [n, setN] = useState<HLNode | null>(node);
+  const [name, setName] = useState(() => localStorage.getItem('hl-name') ?? '');
+  useEffect(() => {
+    document.title = 'HALF-LIFE · Streetlight';
+  }, []);
+
+  async function start() {
+    localStorage.setItem('hl-name', name);
+    try {
+      await (navigator as Navigator & { wakeLock?: { request: (t: string) => Promise<unknown> } }).wakeLock?.request('screen');
+    } catch {
+      /* not fatal */
+    }
+    if (!node) {
+      const bus = netBus(roomCode(), ['down']);
+      node = new HLNode(bus, { name: name.trim() || undefined });
+      const me = node;
+      me.onSecurity = (ev) => bus.send('verdict', enc.encode(JSON.stringify({ node: me.id, name: me.name, code: ev.code, reason: ev.name, detail: ev.detail, t: Date.now() })));
+      await node.start(100);
+    }
+    setN(node);
+  }
+
+  if (!n) return <Splash name={name} setName={setName} onStart={() => void start()} />;
+  return <Light n={n} />;
+}
+
+function Splash({ name, setName, onStart }: { name: string; setName: (s: string) => void; onStart: () => void }) {
+  return (
+    <div className="relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden bg-ink px-8 text-center">
+      <div className="pointer-events-none absolute left-1/2 top-[34%] h-[70vw] w-[70vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,159,67,0.28),transparent_65%)] blur-2xl" />
+      <div className="relative">
+        <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-soft">room {roomCode()}</div>
+        <h1 className="mt-4 font-display text-[44px] font-bold leading-[0.95] tracking-tight">
+          HALF<span className="text-amber">—</span>LIFE
+        </h1>
+        <p className="mx-auto mt-4 max-w-[300px] text-[15px] leading-relaxed text-soft">
+          Your phone becomes a streetlight in this room's city. City alerts reach you sealed, open on time, and burn out after 10 seconds.
+        </p>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value.slice(0, 16))}
+          placeholder="Your name (optional)"
+          className="mt-8 w-full max-w-[280px] rounded-full bg-panel px-5 py-3.5 text-center text-[15px] outline-none ring-1 ring-line placeholder:text-mute focus:ring-amber"
+        />
+        <button onClick={onStart} className="btn-primary mt-4 w-full max-w-[280px] justify-center !py-4 !text-[16px]">
+          <span className="relative">Light up</span>
+        </button>
+        <p className="mt-6 text-[11px] text-mute">Keep this screen open. Airplane mode is part of the show.</p>
+      </div>
+    </div>
+  );
+}
+
+function Light({ n }: { n: HLNode }) {
+  useLive(n, 15);
+  const now = useNow(30);
+  const st = n.status();
+  const cur = n.current();
+  const hn = n.hubNow();
+  const lastSec = n.sec[n.sec.length - 1];
+  const [toast, setToast] = useState<typeof lastSec | null>(null);
+  const seenSec = useRef(0);
+  useEffect(() => {
+    if (n.sec.length && lastSec && lastSec.t !== seenSec.current) {
+      seenSec.current = lastSec.t;
+      if (lastSec.name !== 'NO KEY') {
+        setToast(lastSec);
+        navigator.vibrate?.(lastSec.name === 'TAG FAIL' || lastSec.name === 'KEY ERASED' ? [40, 40, 40] : 30);
+        const t = setTimeout(() => setToast(null), 2600);
+        return () => clearTimeout(t);
+      }
+    }
+  }, [n.sec.length, lastSec, n.sec]);
+  useEffect(() => {
+    if (cur?.state === 'open' && now - (cur.openedAt ?? 0) < 120) navigator.vibrate?.(cur.prio >= 6 ? [120, 60, 120] : 60);
+  }, [cur?.msgId, cur?.state]); // eslint-disable-line
+
+  if (n.state === 'evicted') {
+    return (
+      <div className="flex min-h-[100svh] flex-col items-center justify-center bg-black px-8 text-center">
+        <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#FF3B5C]">keys revoked</div>
+        <div className="mt-3 font-display text-[40px] font-bold">Evicted</div>
+        <p className="mt-3 max-w-[300px] text-[14px] text-soft">The hub caught forged frames from this device and re-keyed the city without it. Nothing it receives can be opened now.</p>
+      </div>
+    );
+  }
+
+  const dim = n.state === 'hub-lost' || n.state === 'searching' || n.state === 'joining';
+  const isolated = n.state === 'online' && n.hop === 255;
+  const color = cur ? (cur.v0 ? '#FF3B5C' : PRIO_COLOR(cur.prio)) : '#FF9F43';
+  const life = cur ? Math.max(0, Math.min(1, (cur.deadline - hn) / 10_000)) : 0;
+  const breathe = 0.85 + 0.15 * Math.sin(now / 900);
+
+  return (
+    <div className="relative min-h-[100svh] overflow-hidden bg-black text-paper" style={{ touchAction: 'manipulation' }}>
+      {/* the light */}
+      <motion.div
+        className="pointer-events-none absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        animate={{
+          width: cur?.state === 'open' ? '230vmax' : '120vmin',
+          height: cur?.state === 'open' ? '230vmax' : '120vmin',
+          opacity: dim ? 0.18 : cur?.state === 'open' ? 0.35 + 0.65 * life : cur?.state === 'sealed' ? 0.4 : 0.55 * breathe,
+        }}
+        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        style={{ background: `radial-gradient(circle, ${cur?.state === 'sealed' ? '#5CC8FF' : color} 0%, ${cur?.state === 'sealed' ? 'rgba(92,200,255,0.15)' : hexA(color, 0.22)} 38%, transparent 70%)` }}
+      />
+      {dim && <div className="flicker-dim pointer-events-none absolute inset-0 bg-black/40" />}
+
+      {/* status bar */}
+      <div className="relative z-10 flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),16px)] font-mono text-[11px] text-soft">
+        <span className="flex items-center gap-1.5">
+          <span className={`h-1.5 w-1.5 rounded-full ${n.state === 'online' && !isolated ? 'bg-ok' : n.state === 'hub-lost' ? 'bg-[#FF3B5C]' : 'bg-amber'}`} />
+          {n.state === 'online' ? (isolated ? 'NO ROUTE' : 'ONLINE') : n.state === 'hub-lost' ? 'HUB LOST' : n.state === 'joining' ? 'JOINING' : 'SEARCHING'}
+        </span>
+        <span>{n.name.toUpperCase()}</span>
+        <span>{st.hop < 255 ? `HOP ${st.hop}` : '—'} · E{st.epoch}</span>
+      </div>
+
+      {/* centre */}
+      <div className="relative z-10 flex min-h-[calc(100svh-180px)] flex-col items-center justify-center px-7 text-center">
+        <AnimatePresence mode="wait">
+          {cur?.state === 'sealed' ? (
+            <Sealed key={'s' + cur.msgId} a={cur} hn={hn} />
+          ) : cur?.state === 'open' ? (
+            <Open key={'o' + cur.msgId + (cur.replayed ? 'r' : '')} a={cur} hn={hn} color={color} life={life} />
+          ) : (
+            <Idle key="idle" n={n} dim={dim} isolated={isolated} />
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* key slots: the half-life, live */}
+      <div className="absolute inset-x-0 bottom-0 z-10 px-5 pb-[max(env(safe-area-inset-bottom),18px)]">
+        <KeySlots held={st.held} epoch={st.epoch} />
+        <div className="mt-3 flex items-center justify-between">
+          <span className="font-mono text-[10px] text-mute">{st.hub ? `hub ${st.hub}` : 'listening for a beacon…'}</span>
+          <button
+            onClick={() => n.say(`${n.name}: needs help here`, 6)}
+            disabled={n.state !== 'online'}
+            className="rounded-full bg-paper/10 px-4 py-2 text-[12px] font-medium ring-1 ring-paper/20 active:scale-95 disabled:opacity-30"
+          >
+            Report to hub
+          </button>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ y: -40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -40, opacity: 0 }}
+            className="absolute inset-x-4 top-[max(env(safe-area-inset-top),14px)] z-20 rounded-2xl px-4 py-3 text-ink shadow-2xl"
+            style={{ background: toast.name === 'RECONNECTED' ? '#7EE2A8' : toast.name === 'HUB LOST' ? '#FF9F43' : '#5CC8FF' }}
+          >
+            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]">{toast.name === 'RECONNECTED' || toast.name === 'HUB LOST' ? 'link' : 'attack blocked'}</div>
+            <div className="font-display text-[18px] font-bold">{toast.name}</div>
+            <div className="text-[12px] opacity-80">{toast.detail}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function hexA(h: string, a: number) {
+  const v = parseInt(h.slice(1), 16);
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`;
+}
+
+function Idle({ n, dim, isolated }: { n: HLNode; dim: boolean; isolated: boolean }) {
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <div className="font-display text-[64px] font-bold leading-none tabular text-paper/90">{n.seat >= 0 ? String(n.seat + 1).padStart(2, '0') : '··'}</div>
+      <div className="mt-3 font-mono text-[11px] uppercase tracking-[0.22em] text-soft">
+        {dim ? (n.state === 'hub-lost' ? 'searching for the hub' : 'finding the hub') : isolated ? 'no live path to the hub' : 'streetlight'}
+      </div>
+      {n.state === 'hub-lost' && <p className="mt-4 max-w-[260px] text-[13px] text-soft">No beacon for {((Date.now() - n.lastBeaconAt) / 1000).toFixed(0)} s. The hub has noticed too. It reconnects on its own.</p>}
+      {n.lastUnicast && Date.now() - n.lastUnicast.at < 4000 && <p className="mt-4 font-mono text-[12px] text-sky">hub: "{n.lastUnicast.text}" → pong sent</p>}
+    </motion.div>
+  );
+}
+
+function Sealed({ a, hn }: { a: Alert; hn: number }) {
+  const left = Math.max(0, (a.releaseAt - hn) / 1000);
+  return (
+    <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.04 }} className="w-full">
+      <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-sky">sealed · key not yet born</div>
+      <div className="mt-5 font-display text-[88px] font-bold leading-none tabular">{left.toFixed(1)}</div>
+      <div className="mt-1 text-[13px] text-soft">seconds until the city releases the key</div>
+      <div className="mx-auto mt-6 max-h-[120px] max-w-[320px] overflow-hidden break-all font-mono text-[12px] leading-relaxed text-sky/70">
+        {scramble(a.cipherHex, hn)}
+      </div>
+    </motion.div>
+  );
+}
+
+function scramble(hexs: string, t: number) {
+  // the real ciphertext, with a slow shimmer so it reads as "locked"
+  const k = Math.floor(t / 90);
+  return hexs
+    .slice(0, 96)
+    .split('')
+    .map((c, i) => ((i * 7 + k) % 23 === 0 ? '·' : c))
+    .join('')
+    .replace(/(.{2})/g, '$1 ');
+}
+
+function Open({ a, hn, color, life }: { a: Alert; hn: number; color: string; life: number }) {
+  const dead = hn >= a.deadline;
+  return (
+    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, filter: 'blur(8px)' }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} className="w-full">
+      <div className="font-mono text-[11px] uppercase tracking-[0.22em]" style={{ color: dead ? '#6B7380' : color }}>
+        {a.v0 ? (a.replayed ? 'EMBER-0 · replay accepted' : 'EMBER-0 · no tag, no window') : dead ? 'key erased' : `P${a.prio} · opened ${Math.max(0, ((a.openedAt ?? 0) - (a.releaseAt - n0(hn, a))) / 1000).toFixed(2)} s after release`}
+      </div>
+      <div className={`mt-4 font-display font-bold leading-[0.98] tracking-tight transition-all duration-700 ${dead ? 'text-mute blur-[1px]' : ''}`} style={{ fontSize: a.text.length > 34 ? 38 : 50 }}>
+        {a.text}
+      </div>
+      <div className="mx-auto mt-7 max-w-[340px]">
+        <div className="relative h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${life * 100}%`, background: color, boxShadow: `0 0 18px ${color}` }} />
+        </div>
+        <div className="mt-2 flex justify-between font-mono text-[11px] text-soft tabular">
+          <span>{a.via === 'repair' ? 'repaired by unicast' : a.hop < 255 ? `${a.hop} hop${a.hop > 1 ? 's' : ''} from the hub` : 'broadcast'}</span>
+          <span>{dead ? 'gone' : `${((a.deadline - hn) / 1000).toFixed(1)} s to live`}</span>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+function n0(_hn: number, _a: Alert) {
+  return 0;
+}
+
+function KeySlots({ held, epoch }: { held: number[]; epoch: number }) {
+  const slots = Array.from({ length: KEEP_EPOCHS + 3 }, (_, i) => epoch - (KEEP_EPOCHS + 2) + i);
+  const set = new Set(held);
+  return (
+    <div>
+      <div className="mb-1.5 flex justify-between font-mono text-[10px] text-mute">
+        <span>keys on this phone</span>
+        <span>erased after {KEEP_EPOCHS - 1}–{KEEP_EPOCHS} s</span>
+      </div>
+      <div className="flex gap-[3px]">
+        {slots.map((e) => {
+          const has = set.has(e);
+          const age = epoch - e;
+          return (
+            <motion.div
+              key={e}
+              layout
+              className="h-5 flex-1 rounded-[3px]"
+              style={{ background: has ? `rgba(255,159,67,${0.95 - (age / KEEP_EPOCHS) * 0.7})` : 'rgba(107,115,128,0.18)' }}
+            />
+          );
+        })}
+      </div>
+      <div className="mt-1 text-right font-mono text-[9px] text-mute">F[{epoch}] {hex4(epoch & 0xffff)}</div>
+    </div>
+  );
+}

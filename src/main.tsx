@@ -3,9 +3,20 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 
 // ?mode=device → the live phone app, ?mode=hub → the city fleet dashboard, otherwise the explainer.
-const mode = new URLSearchParams(window.location.search).get('mode');
+// ?hl=hub / ?hl=node → HALF-LIFE.
+const q = new URLSearchParams(window.location.search);
+const mode = q.get('mode');
+const hl = q.get('hl');
 const Page = lazy(() =>
-  mode === 'device' ? import('./live/Device') : mode === 'hub' ? import('./live/Hub') : import('./App'),
+  hl === 'hub'
+    ? import('./halflife/ui/HubPage')
+    : hl === 'node'
+      ? import('./halflife/ui/NodePage')
+      : mode === 'device'
+        ? import('./live/Device')
+        : mode === 'hub'
+          ? import('./live/Hub')
+          : import('./App'),
 );
 
 createRoot(document.getElementById('root')!).render(

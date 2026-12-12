@@ -105,6 +105,8 @@ export class HLNode extends Observable {
   private joining = false;
   /** When true the node stops talking (virtual "pull the plug"). */
   muted = false;
+  /** Cut off both ways but still running (judge test T4: both sides must notice). */
+  isolated = false;
   /** Rogue mode (lab): uplinks carry a broken tag. */
   rogue = false;
 
@@ -235,7 +237,7 @@ export class HLNode extends Observable {
   }
 
   private send(w: Uint8Array) {
-    if (!this.muted) this.bus.send('up', w);
+    if (!this.muted && !this.isolated) this.bus.send('up', w);
   }
 
   private heartbeat(local: number) {
@@ -252,9 +254,13 @@ export class HLNode extends Observable {
     this.send(wireOf(this.seal(this.head(T.ACK, 7, f.seq), p)));
   }
 
+  /** Public hook: every accept/reject decision this node makes about a security-relevant frame. */
+  onSecurity?: (ev: SecEvent) => void;
+
   private security(code: S, detail: string, report = true) {
     const ev: SecEvent = { t: this.clock(), code, name: S_NAME[code], detail };
     this.sec.push(ev);
+    this.onSecurity?.(ev);
     if (this.sec.length > 30) this.sec.shift();
     if (report && this.kdev && this.state === 'online') {
       const p = concat(Uint8Array.of(code), enc.encode(detail.slice(0, 60)));
@@ -276,7 +282,7 @@ export class HLNode extends Observable {
   // ------------------------------------------------------------------ downlink
 
   private async onDown(wire: Uint8Array) {
-    if (this.muted || this.state === 'evicted') return;
+    if (this.muted || this.isolated || this.state === 'evicted') return;
     const f = parse(wire);
     if (typeof f === 'string') return;
     if (f.dst !== BROADCAST && f.dst !== this.id) return;

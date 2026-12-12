@@ -3,7 +3,8 @@
  * (nodes -> hub). Every frame on a bus is the exact wire bytes (COBS + 0x00),
  * so what the hub draws in its byte strip is what crossed the network.
  */
-export type Dir = 'down' | 'up';
+/** 'verdict' is a public telemetry topic: nodes announce what they rejected (no secrets), for the arena. */
+export type Dir = 'down' | 'up' | 'verdict';
 export type Handler = (wire: Uint8Array, dir: Dir) => void;
 
 export interface Bus {
