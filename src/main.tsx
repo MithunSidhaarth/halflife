@@ -10,7 +10,9 @@ const hl = q.get('hl');
 const Page = lazy(() =>
   hl === 'hub'
     ? import('./halflife/ui/HubPage')
-    : hl === 'node'
+    : hl === 'city'
+      ? import('./halflife/city/CityPage')
+      : hl === 'node'
       ? import('./halflife/ui/NodePage')
       : mode === 'device'
         ? import('./live/Device')
