@@ -5,9 +5,13 @@ import { HLNode, type Alert, type GuardianReq, type QuorumState } from '../runti
 import { hex4 } from '../runtime/proto';
 import { enc } from '../core/bytes';
 import { siren, unlockAudio } from './siren';
-import { PRIO_COLOR, netBus, roomCode, useLive, useNow } from './session';
+import { PRIO_COLOR, isLocal, joinUrl, netBus, roomCode, useLive, useNow, watchLobby } from './session';
 
 let node: HLNode | null = null;
+let link: { state?: string } | null = null;
+let startedAt = 0;
+/** After this long with no beacon, stop spinning and say what is wrong. */
+const NO_HUB_MS = 7000;
 
 export default function NodePage() {
   const [n, setN] = useState<HLNode | null>(node);
@@ -26,6 +30,8 @@ export default function NodePage() {
     }
     if (!node) {
       const bus = netBus(roomCode(), ['down']);
+      link = bus;
+      startedAt = Date.now();
       node = new HLNode(bus, { name: name.trim() || undefined });
       const me = node;
       me.onSecurity = (ev) => bus.send('verdict', enc.encode(JSON.stringify({ node: me.id, name: me.name, code: ev.code, reason: ev.name, detail: ev.detail, t: Date.now() })));
@@ -196,6 +202,7 @@ function hexA(h: string, a: number) {
 }
 
 function Idle({ n, dim, isolated }: { n: HLNode; dim: boolean; isolated: boolean }) {
+  if (n.state === 'searching' && startedAt && Date.now() - startedAt > NO_HUB_MS) return <NoHub />;
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <div className="font-display text-[64px] font-bold leading-none tabular text-paper/90">{n.seat >= 0 ? String(n.seat + 1).padStart(2, '0') : '··'}</div>
@@ -204,6 +211,75 @@ function Idle({ n, dim, isolated }: { n: HLNode; dim: boolean; isolated: boolean
       </div>
       {n.state === 'hub-lost' && <p className="mt-4 max-w-[260px] text-[13px] text-soft">No beacon for {((Date.now() - n.lastBeaconAt) / 1000).toFixed(0)} s. The hub has noticed too. It reconnects on its own.</p>}
       {n.lastUnicast && Date.now() - n.lastUnicast.at < 4000 && <p className="mt-4 font-mono text-[12px] text-sky">hub: "{n.lastUnicast.text}" → pong sent</p>}
+    </motion.div>
+  );
+}
+
+/** Shown instead of an endless spinner: which room, whether the link is up, and live hubs to jump to. */
+function NoHub() {
+  const room = roomCode();
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  const [typed, setTyped] = useState('');
+  useEffect(() => watchLobby((r) => setSeen((m) => ({ ...m, [r]: Date.now() }))), []);
+  const now = Date.now();
+  const live = Object.entries(seen)
+    .filter(([r, t]) => r !== room && now - t < 10000)
+    .map(([r]) => r);
+  const st = isLocal ? 'live' : (link?.state ?? 'connecting');
+  const linkTxt = st === 'live' ? 'connected to the relay' : st === 'down' ? 'cannot reach the relay' : 'connecting to the relay…';
+  const go = (r: string) => location.assign(joinUrl(r.toUpperCase().replace(/[^A-Z0-9]/g, '')));
+  const hubUrl = `${location.origin}/?hl=hub&room=${room}`;
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mx-auto w-full max-w-[320px] text-left">
+      <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber">no hub found</div>
+      <h2 className="mt-2 font-display text-[26px] font-bold leading-tight">
+        Nothing is broadcasting in room <span className="text-amber">{room}</span>.
+      </h2>
+      <div className="mt-3 flex items-center gap-2 font-mono text-[11px] text-soft">
+        <span className={`h-1.5 w-1.5 rounded-full ${st === 'live' ? 'bg-ok' : st === 'down' ? 'bg-[#FF3B5C]' : 'bg-amber animate-pulse'}`} />
+        {linkTxt}
+      </div>
+      {live.length > 0 ? (
+        <div className="mt-5">
+          <p className="text-[13px] text-soft">A hub is live in another room. That's probably the one on the big screen.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {live.map((r) => (
+              <button key={r} onClick={() => go(r)} className="btn-primary !px-5 !py-3 !text-[15px]">
+                <span className="relative">Join {r}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : st === 'down' ? (
+        <div className="mt-5 space-y-3 text-[13px] text-soft">
+          <p>This phone can't reach the realtime relay. Turn off any VPN or ad blocker, check Wi-Fi or data, then retry.</p>
+          <button onClick={() => location.reload()} className="rounded-full bg-paper/10 px-4 py-2 text-[13px] font-medium text-paper ring-1 ring-paper/20">
+            Retry
+          </button>
+        </div>
+      ) : (
+        <ol className="mt-5 list-decimal space-y-2 pl-4 text-[13px] leading-relaxed text-soft">
+          <li>
+            On the big screen, open <span className="break-all font-mono text-[11px] text-paper">{hubUrl}</span>
+          </li>
+          <li>Or scan the QR the hub shows. Its code is in the top bar.</li>
+        </ol>
+      )}
+      <form
+        className="mt-5 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (typed.trim()) go(typed);
+        }}
+      >
+        <input
+          value={typed}
+          onChange={(e) => setTyped(e.target.value.toUpperCase().slice(0, 12))}
+          placeholder="Hub code, e.g. JPRW"
+          className="min-w-0 flex-1 rounded-full bg-panel px-4 py-2.5 font-mono text-[14px] uppercase tracking-[0.12em] outline-none ring-1 ring-line placeholder:normal-case placeholder:tracking-normal placeholder:text-mute focus:ring-amber"
+        />
+        <button className="rounded-full bg-paper/10 px-4 py-2.5 text-[13px] font-medium ring-1 ring-paper/20">Go</button>
+      </form>
     </motion.div>
   );
 }

@@ -1,7 +1,7 @@
 /** Wiring: which bus each role uses, room codes, and the virtual fleet that lives in the hub tab. */
 import { useEffect, useReducer } from 'react';
 import { Conditioner, MemoryBus, MultiBus, TabBus, type Bus, type Dir } from '../net/bus';
-import { SupabaseBus } from '../net/supabase';
+import { SupabaseBus, announceRoomSupabase, watchLobbySupabase } from '../net/supabase';
 import { Hub } from '../runtime/hub';
 import { HLNode } from '../runtime/node';
 import type { Observable } from '../runtime/proto';
@@ -11,14 +11,35 @@ export const isLocal = params.get('net') === 'local';
 
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export function roomCode(): string {
-  const fromUrl = params.get('room');
-  if (fromUrl) return fromUrl.toUpperCase();
+  // Normalise typed codes ("pkwa ", "pk-wa") so a phone and a hub always agree.
+  const fromUrl = (params.get('room') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  if (fromUrl) return fromUrl;
   let r = localStorage.getItem('hl-room');
   if (!r) {
     r = Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
     localStorage.setItem('hl-room', r);
   }
   return r;
+}
+
+/** Hubs announce their room; phones watch, so a wrong room code can be fixed in one tap. */
+export function announceRoom(room: string): () => void {
+  if (!isLocal) return announceRoomSupabase(room);
+  const bc = new BroadcastChannel('hl-lobby');
+  const ping = () => bc.postMessage({ room });
+  ping();
+  const id = setInterval(ping, 3000);
+  return () => {
+    clearInterval(id);
+    bc.close();
+  };
+}
+
+export function watchLobby(cb: (room: string) => void): () => void {
+  if (!isLocal) return watchLobbySupabase(cb);
+  const bc = new BroadcastChannel('hl-lobby');
+  bc.onmessage = (e) => typeof e.data?.room === 'string' && cb(e.data.room);
+  return () => bc.close();
 }
 
 export function joinUrl(room: string) {
@@ -93,6 +114,7 @@ export async function startHub(): Promise<HubSession> {
   const fleet = new Fleet(mem);
   hubSession = { hub, fleet, link, net, room };
   await hub.start(50);
+  announceRoom(room);
   return hubSession;
 }
 
