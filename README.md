@@ -85,7 +85,7 @@ Every EMBER-2 outcome has a unit test in `src/arena/arena.test.ts`. A rogue insi
 
 - 38-second sponsor-proof cut (EMBER broken vs held, hidden-test checklist): [video/halflife-38s.mp4](video/halflife-38s.mp4)
 - 30-second voiced cut: [video/halflife-30s.mp4](video/halflife-30s.mp4). It's built in [Remotion](https://www.remotion.dev/) from `video/src/hl/`.
-- Pitch deck (19 slides, with speaker notes): [docs/halflife-pitch-deck.md](docs/halflife-pitch-deck.md)
+- Pitch deck (12 slides): [PDF](docs/HALF-LIFE-pitch-deck.pdf) · [text with speaker notes](docs/halflife-pitch-deck.md)
 - Demo script and judge Q&A: [docs/halflife-demo-script.md](docs/halflife-demo-script.md)
 - Team briefing (PDF): [docs/HALF-LIFE-briefing.pdf](docs/HALF-LIFE-briefing.pdf)
 
