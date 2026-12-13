@@ -77,11 +77,11 @@ function Hero() {
     <section ref={ref} className="relative h-[100svh] min-h-[660px] w-full overflow-hidden">
       <motion.div style={{ y: sceneY, opacity: sceneO }} className="absolute inset-0">
         <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_60%_40%,rgba(255,159,67,0.10),transparent_70%)]" />
-        {mount3d && visible && (
+        {mount3d && (
           <GLBoundary>
             <Suspense fallback={null}>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.8 }} className="absolute inset-0">
-                <Scene story={story} />
+                <Scene story={story} active={visible} />
               </motion.div>
             </Suspense>
           </GLBoundary>
