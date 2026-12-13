@@ -318,8 +318,8 @@ Architecture claim; tonight’s demo runs on one hub and a roomful of phones
 ### 19. close
 HALF-LIFE
 Born late. Die on time.
-lastcall-a9c.pages.dev
-?hl=hub big screen · ?hl=node phones · ?hl=arena attack arena
+halflife-1qs.pages.dev
+?hl=hub big screen · ?hl=node phones · ?hl=arena attack arena · ?hl=city city view
 Code: github.com/MithunSidhaarth/lastcall
 Team: [team name]
 
