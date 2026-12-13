@@ -131,6 +131,7 @@ export class HLNode extends Observable {
   private nextHbAt = 0;
   private nextTxAt = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private later: { at: number; wire: Uint8Array }[] = [];
   private off: () => void = () => {};
   private joining = false;
   /** When true the node stops talking (virtual "pull the plug"). */
@@ -192,6 +193,8 @@ export class HLNode extends Observable {
     const local = this.clock();
     if (this.muted) return;
     if (this.state === 'evicted') return;
+    // second copies of approvals, timed on this node's clock (not a wall-clock timer)
+    while (this.later.length && this.later[0].at <= local) this.send(this.later.shift()!.wire);
     if (this.hub) {
       const e = this.epoch();
       for (const c of this.chains) for (const gone of c.advance(e)) this.erasures.push({ epoch: gone, at: local });
@@ -294,7 +297,7 @@ export class HLNode extends Observable {
     const wire = wireOf(this.seal(h, p));
     this.send(wire);
     // approvals matter: send it twice, the hub ignores the copy
-    setTimeout(() => this.send(asRetransmit(wire)), 400);
+    this.later.push({ at: this.clock() + 400, wire: asRetransmit(wire) });
     this.changed();
     return true;
   }

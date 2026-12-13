@@ -43,13 +43,27 @@ export const epochStart = (e: number, t0: number) => t0 + e * EPOCH_MS;
 
 // ----- ECDH enrolment (standard P-256 for key agreement; the cipher is ours) -----
 
+/** WebCrypto calls still running. Tests wait for 0 instead of guessing how many ticks ECDH takes under load. */
+export const cryptoInflight = { n: 0 };
+async function tracked<T>(p: () => Promise<T>): Promise<T> {
+  cryptoInflight.n++;
+  try {
+    return await p();
+  } finally {
+    cryptoInflight.n--;
+  }
+}
+
 export async function ecdhPair(): Promise<CryptoKeyPair> {
-  return crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']) as Promise<CryptoKeyPair>;
+  return tracked(() => crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']) as Promise<CryptoKeyPair>);
 }
 export async function rawPub(k: CryptoKeyPair): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.exportKey('raw', k.publicKey));
+  return tracked(async () => new Uint8Array(await crypto.subtle.exportKey('raw', k.publicKey)));
 }
 export async function deriveKdev(mine: CryptoKeyPair, peerRaw: Uint8Array): Promise<Uint8Array> {
+  return tracked(() => deriveKdevRaw(mine, peerRaw));
+}
+async function deriveKdevRaw(mine: CryptoKeyPair, peerRaw: Uint8Array): Promise<Uint8Array> {
   const peer = await crypto.subtle.importKey('raw', peerRaw.slice() as Uint8Array<ArrayBuffer>, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: peer }, mine.privateKey, 256));
   return hash(concat(bits, enc.encode('halflife/kdev')));

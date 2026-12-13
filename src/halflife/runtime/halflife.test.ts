@@ -4,7 +4,7 @@ vi.setConfig({ testTimeout: 60_000 });
 import { Conditioner, MemoryBus } from '../net/bus';
 import { Hub } from './hub';
 import { HLNode } from './node';
-import { K, dataPt, parse } from './proto';
+import { cryptoInflight, K, dataPt, parse } from './proto';
 import { v0RecoverKey } from '../core/ember';
 import { equal } from '../core/bytes';
 import { T } from '../core/frame';
@@ -18,7 +18,8 @@ let a: HLNode;
 let b: HLNode;
 
 const settle = async () => {
-  for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0));
+  // Wait for real WebCrypto (ECDH) to finish: under CPU load it takes more than a few ticks.
+  for (let i = 0; i < 3 || (cryptoInflight.n > 0 && i < 5000); i++) await new Promise((r) => setTimeout(r, 0));
 };
 async function run(ms: number) {
   for (let i = 0; i < ms; i += 50) {
