@@ -7,8 +7,8 @@ import {HL_LINES, HL_TEMPO, HL_VO_OFFSET, HL_WORDS} from './vo';
 import {H1Dallas, H2Trust, H3Title, H4Window, H5Break, H5Ember, H6Phones, H7Close, H8Checklist} from './scenes';
 
 export const INSERT_AT = 723; // after "…seals every packet."
-export const INSERT = 255; // break (120) + checklist (135)
-export const HL_FRAMES = 900 + INSERT;
+export const INSERT_LONG = 255; // break (120) + checklist (135)
+export const HL_FRAMES = 900;
 export const HL_HAS_VO = true; // public/hl-vo.mp3 is the uploaded take, sped up 1.1x
 const T = (s: number) => (s / HL_TEMPO + HL_VO_OFFSET) * 30; // VO seconds → frame
 
@@ -25,9 +25,9 @@ const CUTS: [React.FC, number, [number[], number[]]][] = [
   [H7Close, 105, [[0, 105], [0, 110]]],
 ];
 
-const Subs: React.FC = () => {
+const Subs: React.FC<{INSERT: number}> = ({INSERT}) => {
   const rf = useCurrentFrame();
-  if (rf >= INSERT_AT && rf < INSERT_AT + INSERT) return null; // inserted scenes carry their own text
+  if (INSERT && rf >= INSERT_AT && rf < INSERT_AT + INSERT) return null; // inserted scenes carry their own text
   const f = rf >= INSERT_AT + INSERT ? rf - INSERT : rf;
   if (f >= 795) return null; // end card carries the last line
   const t = (f / 30 - HL_VO_OFFSET) * HL_TEMPO;
@@ -56,16 +56,18 @@ const Subs: React.FC = () => {
   );
 };
 
-export const HL30: React.FC = () => {
+export const HL30: React.FC<{long?: boolean}> = ({long = false}) => {
+  const INSERT = long ? INSERT_LONG : 0;
+  const TOTAL = HL_FRAMES + INSERT;
   let at = 0;
   return (
     <AbsoluteFill style={{background: C.ink}}>
-      {CUTS.map(([S, d, map], i) => {
+      {CUTS.filter(([S]) => long || (S !== H5Break && S !== H8Checklist)).map(([S, d, map], i, arr) => {
         const from = at;
         at += d;
         return (
           <Sequence key={i} from={from} durationInFrames={d}>
-            <Scene dur={d} inF={i === 0 ? 12 : 6} outF={i === CUTS.length - 1 ? 1 : 6}>
+            <Scene dur={d} inF={i === 0 ? 12 : 6} outF={i === arr.length - 1 ? 1 : 6}>
               <TimeCtx.Provider value={{rate: 1, offset: 0, short: true, map}}>
                 <S />
               </TimeCtx.Provider>
@@ -73,7 +75,7 @@ export const HL30: React.FC = () => {
           </Sequence>
         );
       })}
-      <Subs />
+      <Subs INSERT={INSERT} />
       {HL_HAS_VO && (
         <>
           <Sequence from={9} durationInFrames={INSERT_AT - 9}>
@@ -86,7 +88,7 @@ export const HL30: React.FC = () => {
       )}
       <Audio
         src={staticFile('bed.m4a')}
-        volume={(f) => interpolate(f, [0, 20, INSERT_AT - 10, INSERT_AT + 10, INSERT_AT + INSERT - 10, INSERT_AT + INSERT + 10, HL_FRAMES - 40, HL_FRAMES], [0, 0.5, 0.5, 0.9, 0.9, 0.5, 0.5, 0], clamp)}
+        volume={(f) => (INSERT ? interpolate(f, [0, 20, INSERT_AT - 10, INSERT_AT + 10, INSERT_AT + INSERT - 10, INSERT_AT + INSERT + 10, TOTAL - 40, TOTAL], [0, 0.5, 0.5, 0.9, 0.9, 0.5, 0.5, 0], clamp) : interpolate(f, [0, 20, TOTAL - 40, TOTAL], [0, 0.5, 0.5, 0], clamp))}
       />
     </AbsoluteFill>
   );
