@@ -70,10 +70,10 @@ The hub builds the chain backwards and releases one link a second. A phone check
 The command key
 K = H(F[e], R[t], Q)
 Needs the live forward key, the released reverse key and the crowd’s secret Q. Missing any one, nothing opens.
-Keys wiped 10–11 s after a message forms · 1 s clock tolerance via hub beacons
+Keys wiped 10–11 s after a message forms · hub beacons keep clocks within one 1 s epoch
 04
 
-Speaker notes: Two hash chains do the work. The forward chain: each key is the hash of the previous one, and every node keeps only the current key and erases the rest. Because hashes only run forwards, once a key is erased nobody honest can get it back, which gives us both the ten-second expiry and forward secrecy. The reverse chain is generated backwards by the hub and disclosed one link per second, TESLA-style, so a broadcast scheduled for second eight is encrypted under a key that does not exist on any phone until second eight. A phone verifies each disclosed link with a single hash. The command key needs both, plus the crowd secret Q from the next slide. Clock skew is handled by hub time beacons with one second of tolerance.
+Speaker notes: Two hash chains do the work. The forward chain: each key is the hash of the previous one, and every node keeps only the current key and erases the rest. Because hashes only run forwards, once a key is erased nobody honest can get it back, which gives us both the ten-second expiry and forward secrecy. The reverse chain is generated backwards by the hub and disclosed one link per second, TESLA-style, so a broadcast scheduled for second eight is encrypted under a key that does not exist on any phone until second eight. A phone verifies each disclosed link with a single hash. The command key needs both, plus the crowd secret Q from the next slide. Clock skew is handled by hub time beacons with one 1 s epoch.
 
 ## Slide 5 · quorum
 
@@ -299,7 +299,7 @@ Hops route through the hub. Every outage, dropped frame and recovery you see is 
 Erasure binds honest nodes.
 It stops late action. It can’t stop an insider who copied a key before it was wiped.
 Clocks drift.
-Hub beacons keep phones in step, with 1 s of tolerance.
+Hub beacons keep phones in step, to within one 1 s epoch.
 EMBER is educational.
 Built in one night. It needs independent review before it guards a real siren.
 github.com/MithunSidhaarth/lastcall
@@ -320,4 +320,4 @@ Team: [team name]
 Thank you
 12
 
-Speaker notes: Close on the line and leave this slide up for questions, so the join link stays on screen. Likely questions: what stops an insider keeping a key (nothing, we say so; erasure protects against honest late action); what if attackers bring k phones (they need k guardian approvals from people, inside ten seconds); clock skew (hub beacons, 1 s tolerance); is EMBER secure (educational, v0 broken on purpose, v2 resists the attacks we showed); why one frame (the same fields answer all four specs, which removes the seams where bugs live).
+Speaker notes: Close on the line and leave this slide up for questions, so the join link stays on screen. Likely questions: what stops an insider keeping a key (nothing, we say so; erasure protects against honest late action); what if attackers bring k phones (they need k guardian approvals from people, inside ten seconds); clock skew (hub beacons, one 1 s epoch); is EMBER secure (educational, v0 broken on purpose, v2 resists the attacks we showed); why one frame (the same fields answer all four specs, which removes the seams where bugs live).

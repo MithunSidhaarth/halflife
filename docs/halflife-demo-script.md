@@ -66,6 +66,6 @@ Open the judge console on the hub and click the five buttons in order: priority,
 - **How is the quorum built?** Shamir secret sharing over GF(256) of a 16-byte release secret, which the hub erases after dealing. The command key mixes it with both chain keys.
 - **Does it scale to millions?** The hub releases one key per second for everyone, so its load doesn't grow with device count, and each device verifies a key with one hash. Separate chains per zone and tier keep a breach contained (slide 6). Tonight we show one hub and one room.
 - **Can an attacker just keep a copy of the key?** An insider who copied it before erasure could. Erasure stops honest nodes acting late, and we say so on slide 11.
-- **What about clock skew between phones?** The hub sends time beacons and we allow 1 second of skew.
+- **What about clock skew between phones?** The hub sends time beacons and we keep phones within one 1 s epoch.
 - **Is EMBER secure?** It's a one-night educational design. v0 is weak on purpose; v2 resists every attack we showed. It would need independent review before real use.
 - **Is this a real mesh?** The hops are logical over the hub. The outages, packet loss and recovery are real.
