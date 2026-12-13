@@ -1,326 +1,323 @@
-# HALF-LIFE pitch deck
+# HALF-LIFE pitch deck (12 slides)
 
-- Deck: https://claude.ai/artifact/5q7UTDCGTHnG8fyrtnawyD
-- Demo script doc: https://claude.ai/artifact/B1y5oHDm42JrSyCzDCxrXZ
+Live deck: https://claude.ai/artifact/5q7UTDCGTHnG8fyrtnawyD · Fonts: Archivo (titles), IBM Plex Sans (body), JetBrains Mono (data), Instrument Serif italic (taglines).
 
 Still open: [team name].
 
-## Slide text
+## Slide 1 · cover
 
-### 1. cover
-Track 1 · PS2 namesake · one frame for PS1, PS2, PS3 and the cipher
-HALF-LIFE
-City commands that are born late and die on time. A message’s key exists only inside its window: too early, it can’t be opened; too late, the key is gone.
-EVACUATE · broadcast · key k₄₂ · erased in
-10 s → 0
-Secure, time-bound city commands
+Track 1 · PS2 · one system for PS1, PS2, PS3 and the T2 cipher
+HALF–
+LIFE
+Born late. Die on time.
+Emergency commands sealed under keys that exist only inside their time window, and released only when enough people nearby agree.
+[diagram]
+EVACUATE · ZONE 4 · BCAST · prio 7 · sched_at 08.000 s · 7A 3F 00 2A 91 C4 0E 5B D2 18 66 F0 A7 3C 9E 01 · TAG 4B1E 90AC · LOCKED: KEY NOT RELEASED ·   EVACUATE · ZONE 4 · BCAST · prio 7 · sched_at 08.000 s · 7A 3F 00 2A 91 C4 0E 5B D2 18 66 F0 A7 3C 9E 01 · TAG 4B1E 90AC · LOCKED: KEY NOT RELEASED ·
+Secure, time-bound, crowd-released city commands
 01
 
-> Notes: Open on the name and the promise. HALF-LIFE is a way to send city commands, sirens, signals, evacuation orders, where the key to read a message only exists inside the time window the message is valid. The bar is a key decaying. Keep this slide to ten seconds.
+Speaker notes: Open on the name and the promise, in ten seconds. HALF-LIFE is a way to send city commands, like sirens, signals and evacuation orders, where the key to read a message only exists inside the window the message is valid, and the biggest orders only fire when enough people nearby agree. The ring is a real message key burning down: ten seconds after a message is born, every honest device erases its key. The ticker underneath is what an attacker sees: a scheduled EVACUATE, sealed, with its key not yet released.
 
-### 2. dallas
+## Slide 2 · problem
+
 The problem
-City alerts trust whatever arrives. Twice, that went badly.
-DALLAS · APRIL 2017
+Emergency systems obey whoever speaks first.
+Dallas · 7 April 2017
 156
-outdoor emergency sirens set off just before midnight by a radio signal nobody authorised.
-CU BOULDER · 2019
-LTE
-Researchers broadcast fake “Presidential Alerts” to nearby phones with off-the-shelf software radios. Phones can’t check that an alert is genuine.
-Sirens, signals and phone alerts act on any well-formed command. A recorded one works tomorrow as well as today.
-Dallas, 7 April 2017 · Lee et al., “This is Your President Speaking”, MobiSys 2019
+outdoor sirens set off just before midnight by an unauthorised radio signal. They wailed on and off for about 90 minutes while 911 lines flooded. The city had to shut the whole system down to stop it.
+CU Boulder · 2019 research
+⚠ PRESIDENTIAL ALERT
+Evacuate now.
+spoofed
+Researchers sent fake “Presidential Alerts” to phones nearby with off-the-shelf software radios. A phone has no way to check that an alert is genuine.
+THREE GAPS
+No authenticity
+Any well-formed command is obeyed.
+No freshness
+A recording works tomorrow as well as today.
+One point of failure
+One captured device can trigger a whole city.
+Dallas OEM, April 2017 · Lee et al., “This is Your President Speaking”, MobiSys 2019
 02
 
-> Notes: Two real incidents. In 2017 a radio signal set off every outdoor siren in Dallas in the middle of the night. In 2019 researchers at the University of Colorado Boulder showed they could push fake Presidential Alerts to phones nearby using commodity software radios, because phones have no way to check an alert is genuine. The systems we trust in an emergency accept any well-formed command at any time. That is what we set out to fix.
+Speaker notes: Two real incidents. In April 2017 a radio signal set off all 156 outdoor sirens in Dallas just before midnight; they kept going for about an hour and a half until the city shut the system down. In 2019 researchers at the University of Colorado Boulder showed they could push fake Presidential Alerts to nearby phones with commodity software radios, because phones can’t verify an alert. Name the three gaps on the right, because each one maps to a part of HALF-LIFE: authenticity is our cipher and tag, freshness is our key chains, and the single point of failure is our crowd quorum.
 
-### 3. statement
+## Slide 3 · idea
+
 The idea
 A key that only exists inside its window.
-Before its time, the key hasn’t been released. After ten seconds, every honest node has erased it.
+TOO EARLY · LOCKED
+INSIDE THE WINDOW · OPENS
+TOO LATE · ERASED
+The hub hasn’t released the key yet. A scheduled order can’t be read, so it can’t fire early.
+The key is out and the crowd has agreed. Every phone opens it and acts on the same instant.
+Ten seconds after birth, every honest device has wiped the key. A replay is noise.
+Time stops being an if-statement and becomes a property of the cryptography.
+Early: blocked by the reverse chain · Late: blocked by the forward chain
+03
 
-> Notes: One sentence carries the whole project. If the key doesn’t exist yet, a scheduled command can’t fire early. If every honest node has erased it, a replay can’t fire late. Time stops being a rule we check and becomes a property of the cryptography.
+Speaker notes: One sentence carries the whole project. Walk the bar left to right. Before its time a scheduled order is encrypted under a key that hasn’t been released, so even a compromised phone can’t read it early. Inside the window the key is out, and for the biggest orders the crowd has to agree too. After ten seconds every honest node has erased the key, so a recorded command replayed later is just noise. Most systems check the time in code; here the time is in the keys.
 
-### 4. frame
-One frame
-Eight fields. Four specs. No add-ons.
-device
-id
-session
-id
-seq
-n
-epoch
-born
-prio
-0–7
-sched_at
-time
-ciphertext
-EMBER
-tag
-64-bit
-SEQ
-One sliding window catches duplicates (PS1) and blocks replays (cipher).
-EPOCH
-Birth time is authenticated, so no retry or attacker can refresh the 10 s life (PS2).
-SCHED_AT
-Encrypted under a key that hasn’t been released yet, so it can’t go early (PS2).
-TAG
-Per-device keys: a tampered or forged frame fails and the sender is isolated (cipher).
-Nonce = epoch + device + seq · 21 B header + 8 B tag + 2 B CRC
+## Slide 4 · chains
+
+How it works · two hash chains
+Late is unreadable. Early is unreadable.
+[diagram]
+Forward chain · erase
+Each key is the hash of the one before. Nodes keep only the newest and wipe the old, and a hash can’t be run backwards, so an erased key is gone for good.
+Reverse chain · disclose
+The hub builds the chain backwards and releases one link a second. A phone checks it with one hash against the last link it trusts. No certificates, no round trip.
+The command key
+K = H(F[e], R[t], Q)
+Needs the live forward key, the released reverse key and the crowd’s secret Q. Missing any one, nothing opens.
+Keys wiped 10–11 s after a message forms · 1 s clock tolerance via hub beacons
 04
 
-> Notes: Most teams will bolt four modules together. We have one frame. Read the four cards left to right: the sequence number is both PS1 duplicate detection and the cipher's replay defence; the birth time is inside the authenticated data, so the ten-second lifetime can't be extended; the scheduled time decides which key encrypts it; and the tag with per-device keys catches tampering and identifies a rogue node.
+Speaker notes: Two hash chains do the work. The forward chain: each key is the hash of the previous one, and every node keeps only the current key and erases the rest. Because hashes only run forwards, once a key is erased nobody honest can get it back, which gives us both the ten-second expiry and forward secrecy. The reverse chain is generated backwards by the hub and disclosed one link per second, TESLA-style, so a broadcast scheduled for second eight is encrypted under a key that does not exist on any phone until second eight. A phone verifies each disclosed link with a single hash. The command key needs both, plus the crowd secret Q from the next slide. Clock skew is handled by hub time beacons with one second of tolerance.
 
-### 5. chains
-Two key chains
-Time lives in the keys, not in an if-statement.
-[diagram]
-Forward chain: a key is erased 10 s after its message is born, so late means unreadable. Reverse chain: a scheduled broadcast is encrypted under a key the hub hasn’t disclosed yet, so early means unreadable.
-Keys erased 10–11 s after a message forms · reverse key in the hub beacon each second
-05
+## Slide 5 · quorum
 
-> Notes: Two hash chains do the work. The forward chain gives every message a key that each honest node erases ten seconds after the message was born. That is expiry and forward secrecy in one move. The reverse chain is disclosed by the hub one link per second, so a broadcast scheduled for second eight is encrypted under a key that literally does not exist on any phone until second eight. Clock skew is handled by hub time beacons with a one-second tolerance.
-
-### 6. quorum
 The edge · crowd quorum release
 [diagram]
 No single device can set off a city.
-An EVACUATE fires only when k of n nearby phones combine their key shares inside its window. Then every phone becomes the siren: one wail, one amber strobe, on the same instant.
-A PERSON APPROVES
-Each guardian phone shows the order and a countdown. Holding the ring for 0.7 s releases its share.
-ONE STOLEN PHONE
-Approves alone: nothing opens, no siren. Forged shares: QUORUM FAIL. No quorum in 10 s: keys erased.
-3 of 5 guardians (2 of 3 with fewer) · Shamir over GF(256) · judge test X5 passes live
+01
+Deal
+The hub splits a 16-byte secret Q into five Shamir shares over GF(256), one per guardian phone, then erases Q.
+02
+Hold to approve
+Each guardian sees the order and a countdown. A person holds the ring for 0.7 s to release that share.
+03
+Key forms
+Any 3 shares rebuild Q inside the 10 s window; 2 reveal nothing. With 2 to 4 guardians, 2 are needed.
+04
+The room fires
+One fire instant, ~0.7 s ahead. Every phone wails, strobes amber at 4 Hz and vibrates on the same beat.
+silence
+One stolen phone approves alone
+quorum fail
+Forged shares are submitted
+keys erased
+No quorum within 10 s
+Judge test X5 “Crowd quorum” passes live · real phones are picked as guardians first
+05
+
+Speaker notes: This is the heart of HALF-LIFE and the thing nobody else in the room will have. The key that unlocks an evacuation isn’t held by any one device. The hub splits a secret into five shares using Shamir secret sharing, gives one to each guardian phone, and throws the secret away. A person on each guardian phone has to hold the ring to approve. Only when three shares meet inside the ten-second window does the key form; two shares reveal literally nothing. Then the hub picks a fire instant just ahead and every phone in the room becomes the siren together. Read the three stamps at the bottom: a stolen phone alone gets silence, forged shares get QUORUM FAIL, and if the crowd doesn’t agree in time the keys are erased and the command dies.
+
+## Slide 6 · edge
+
+Why this didn’t exist, and why it scales
+The parts are known. The combination is new.
+[diagram]
+Borrowed, and credited
+Hash chains. Delayed key release (TESLA, 2000), since proposed for aircraft ADS-B and drone Remote ID. Threshold secret sharing (Shamir, 1979).
+New: bystanders hold the trigger
+We found no prior system where nearby people’s phones jointly release a city command, and only inside its window. Alert systems check what. Schedulers check when. Nobody checks who, in the same bytes.
+1 key/s
+for everyone, by broadcast: load is flat from ten phones to ten million
+1 hash
+to verify a released key. No certificates, no handshake
+Any link
+cell broadcast, LoRa, FM RDS, Wi-Fi, phone to phone
+Per zone
+chains per district and tier, so one breach stays local
+Perrig et al. 2000 (TESLA) · Shamir 1979 · scale is an architecture claim; tonight is one hub, one room
 06
 
-> Notes: This is the heart of HALF-LIFE. The key that unlocks an evacuation isn’t held by any one device. Up to five guardian phones each get a share, and a person on each has to hold to approve. Only when three of them combine inside the ten-second window does the key form, and then every phone in the room fires its siren together, timed off the hub’s clock. A stolen phone approving alone opens nothing, forged shares show QUORUM FAIL, and if the quorum doesn’t arrive in time the keys are erased.
+Speaker notes: Be honest about what is borrowed: hash chains, TESLA-style delayed key release, which has also been proposed for ADS-B and drone Remote ID, and threshold secret sharing are all well known. Point at the diagram: alert systems try to check what is genuine, schedulers check when, and nobody checks who agreed. HALF-LIFE sits in the middle, using the same bytes for all three. Say “we found no prior system”, not “nobody has ever”. Then the bottom row answers the scale question: the hub releases one key per second by broadcast, so its load doesn’t grow with devices; each phone verifies a key with one hash; the frame rides any transport; and separate chains per zone and tier keep a breach contained. It layers on top of cell broadcast and CAP alerting rather than replacing them.
 
-### 7. edge
-Why this didn’t exist
-The parts are known. The combination is new.
-WHAT WE BORROW
-Credit where due
-Hash chains. Delayed key release (TESLA, 2000), since proposed for aircraft ADS-B and drone Remote ID. Threshold secret sharing (Shamir, 1979).
-WHAT’S NEW
-Bystanders hold the trigger
-We found no prior system where nearby people’s phones jointly release a city command, and only inside its time window. Keys enforce the when; the crowd enforces the who.
-WHAT’S RARE
-One frame does it all
-The same small frame carries ACK and dedupe, scheduling, healing and authenticated encryption, light enough for cheap street hardware.
-Systems that schedule don’t usually authenticate, and systems that authenticate don’t enforce when, or who. HALF-LIFE does all three with the same bytes.
-Prior art: Perrig et al. 2000 (TESLA) · Shamir 1979 (secret sharing)
+## Slide 7 · frame
+
+One frame · every hidden test
+Eight fields. Four problem statements. No add-ons.
+device
+who
+session
+link
+seq
+PS1
+epoch
+PS2
+prio
+0–7
+sched_at
+PS2
+ciphertext · EMBER
+payload
+tag
+64-bit
+T1 · PS1 link
+6 live
+QR join with no preset id. A loss slider that really drops frames, with ACK and retry. Airplane mode for UNREACHABLE, then reconnect. A duplicate injector caught by the seq window.
+T1 · PS2 scheduler
+5/5
+Priority, scheduled broadcast, 10 s expiry, priority vs schedule, capacity. Expiry and schedule are enforced by the keys, and the core ran 1,000,000 fuzzed events with 0 violations.
+T1 · PS3 resilience
+5 s
+Audience phones are streetlights. Rows go to airplane mode for real, a silent node is marked unreachable in 5 s, and the hub logs the reroute time in ms, live.
+T2 · PS1 cipher
+7
+Our own EMBER cipher. The weak v0 is broken live by the rival team, and v2 holds against all seven arena attacks. Timed against AES-GCM.
+Nonce = epoch + device + seq · 21 B header + 8 B tag + 2 B CRC · 58 automated tests · 17 judge-console tests
 07
 
-> Notes: Be honest about what is borrowed: hash chains, TESLA-style delayed key release, which has also been proposed for ADS-B and drone Remote ID, and threshold secret sharing are all well known. What we could not find anywhere is bystander quorum actuation: a city command that only fires when enough nearby people’s phones combine their shares, and only inside its window. Say “we found no prior system”, not “nobody has ever”.
+Speaker notes: Most teams will bolt four modules together. We have one frame, and every field does double duty. The sequence number is PS1’s duplicate detection and the cipher’s replay defence. The birth time is authenticated, so no retry or attacker can stretch the ten-second life. The scheduled time decides which key seals it, so it can’t go early. The tag with per-device keys catches tampering and identifies a rogue node. Then walk the four cards: six of six link tests done physically on a judge’s phone, five of five scheduler tests with the keys enforcing the rules, the audience as a self-healing network, and the cipher with seven attacks. We registered under the scheduler track, but this one system answers all four.
 
-### 8. coverage
-Every hidden test, one system
-Four problem statements. One frame passes them all.
-Spec | What the sponsor tests | How HALF-LIFE passes it
-T1 · PS1 Link | Discovery, framing, ACK and retransmit, unreachable, reconnect, duplicates | QR join with no preset peer id, a real loss slider, heartbeats both sides, seq window
-T1 · PS2 Scheduler | Priority, formation time, 10 s expiry, scheduled broadcast, capacity | The tested Lastcall scheduler, with expiry and schedule enforced by the keys
-T1 · PS3 Resilience | No hidden spec: judged on recovery | Audience phones as streetlights; rows go dark, the network heals on a live chart
-T2 · PS1 Cipher | Original cipher, swap with a rival team, attack, measure | EMBER: weak v0 broken live, v2 holds; timed against AES-GCM
-Registered under Track 1 PS2 · 57 automated tests · judge console runs every test live; T4 needs a real airplane mode
-08
+## Slide 8 · ember
 
-> Notes: This is the slide for the judging sheet. We registered under the scheduler track, because its five tests are already passing. But the same frame and the same app also cover the link protocol, the resilience statement and the cipher challenge. Walk down the right-hand column: every cell is something you will see live in the next few minutes.
-
-### 9. ps1
-PS1 · the link, on a judge’s phone
-Six tests, all physical.
-Test | Requirement | What the judge does and sees
-T1 | Discovery | Scans the hub’s QR code. No peer id is typed or preset.
-T2 | Framed packets | Watches the byte strip show each frame going out and coming back.
-T3 | ACK and retransmit | Drags the loss slider; frames really drop and the retry counter climbs.
-T4 | Unreachable | Turns on airplane mode; both screens show UNREACHABLE.
-T5 | Reconnect | Turns airplane mode off; the link comes back by itself.
-T6 | Duplicate detection | Taps the duplicate injector; the copy is flagged DUPLICATE, not delivered.
-Spec: one coordinator, one client · we run it on the venue network
-09
-
-> Notes: The sponsor’s link spec has six demo tests built around one coordinator and one client. Here the coordinator is the hub and the client is a phone in a judge’s hand. Nothing is simulated in this table: the loss slider drops real frames, airplane mode is a real outage, and the duplicate is a real resent frame caught by the sequence window.
-
-### 10. ps2
-PS2 · the scheduler, now with keys
-Five tests. The cryptography backs every rule.
-01
-Priority
-Higher priority leaves first; ties go to the nearest deadline.
-02
-Scheduled broadcast
-EVACUATE sits on screen as locked ciphertext until its key is disclosed.
-03
-Expiry at 10 s
-The message is dropped and its key slot visibly zeroes. Retries can’t reset it.
-04
-Priority vs schedule
-A high-priority scheduled order waits; low-priority traffic uses the link meanwhile.
-05
-Capacity
-Flood the queue: QUEUE FULL, the lowest priority is evicted with a logged reason.
-Same scheduler core as Lastcall: 1,000,000 fuzzed events, 0 rule violations.
-Judge console has one button per test
-10
-
-> Notes: The scheduler is the one we already built and tested for Lastcall, so these five tests are banked. What HALF-LIFE adds is that the rules are no longer only checks in code. A scheduled broadcast is unreadable before its time because its key isn’t out yet, and an expired one is unreadable because its key has been erased. Point at test three: you can watch the key slot zero out.
-
-### 11. streetlights
-PS3 · resilience, with the audience
-Your phones are the streetlights.
-01 · JOIN
-Scan, glow
-Everyone scans the hub’s QR code. Each phone becomes a streetlight node and glows amber.
-02 · BREAK
-“Rows 2 and 4, airplane mode”
-Whole rows go dark for real. The hub sees them as unreachable.
-03 · HEAL
-Watch it recover
-The hub marks silent phones unreachable, reroutes around them, and logs how long the reroute took.
-5 s
-until a silent node is marked unreachable
-ms
-to reroute, timed live in the hub log
-Node timeout 5000 ms · hops are logical over the hub; the failures are real
-11
-
-> Notes: This is the part the room remembers. Every phone in the audience is a streetlight on the same network. We ask two rows to switch on airplane mode, which is a real failure, and the hub’s chart shows delivery dipping and recovering. Say the honesty line out loud: the hops are logical, routed through the hub, but every failure you see is real. Fill the two numbers from the live run, or read them off the hub.
-
-### 12. ember
 EMBER · our own cipher
 Built to be broken once, then to hold.
-DESIGN
-ARX duplex AEAD: add, rotate, XOR. No tables, no multiplies, easy on a microcontroller.
-SIZES
-32 B state + 16 B key; 64-bit tag; 8 B crypto overhead; 2.2 µs to seal
-EMBER-0 (weak, on purpose) | EMBER v2
-Rounds | 3 | 12 init/final · 6 per block
-Tag | None | 64-bit, checked before decrypt
-Nonce | Sequence number only | Epoch + device + seq
-Keys | One shared key | Per device, from the two chains
-Educational design, not production-secure without independent review
-12
-
-> Notes: The cipher track asks for an original lightweight cipher that another team will try to break. We didn’t pretend ours is unbreakable. EMBER-0 is deliberately weak: three rounds, no tag, a nonce that is just a counter. That is what the rival team gets first, and it falls. EMBER v2 fixes each weakness, and those same attacks fail. Say the footer out loud: this is an educational design, as the sponsor’s brief itself notes.
-
-### 13. attacks
-The rival attack console
-Seven attacks. We hand them to the rivals.
-Arena attack | What it tries | Against EMBER v2
-Break EMBER-0 | Recover the key from one 32-byte known plaintext | Works on v0. On v2: nothing
-Replay | Resend a captured siren command | DUPLICATE, then KEY ERASED
-Bit-flip | Change one bit in flight | TAG FAIL, dropped
-Forge | Invent a command from scratch | TAG FAIL, dropped
-Send early | Fire a scheduled order before its time | Can’t open: key not released
-Stolen key | Act as a captured insider phone | Evicted; everyone else re-keys
-Jam | Drop 60% of the radio for 8 s | Alerts still land: ACK, retry, repair
-Every attack is a button on the rival’s phone (?hl=attack); results show live in the arena (?hl=arena).
-EMBER-v2 outcomes covered by unit tests
-13
-
-> Notes: The cipher challenge says teams will swap algorithms and attack each other, so we built the arena and give its seven attacks to the rival team. Start with Break EMBER-0: one 32-byte known plaintext recovers the weak cipher’s key. Then the same team throws everything at v2. A replay is caught as a duplicate and then fails with KEY ERASED, bit-flips and forgeries fail the tag, sending a scheduled order early fails because its key doesn’t exist yet, a stolen insider key gets that phone evicted while everyone re-keys, and jamming that drops 60 percent of the radio for eight seconds still lets alerts land through ACKs, retries and repair.
-
-### 14. metrics
-Lightweight, measured
-EMBER v2 next to AES-GCM.
-SEAL
+[diagram]
+ARX duplex AEAD: only add, rotate and XOR. No lookup tables, no multiplies, so it runs in constant time on a cheap microcontroller. Our own permutation and constants in an ASCON-style shape.
+v0 · weakv2
+Rounds
+3
+12 · 6 · 12
+Tag
+none
+64-bit, checked first
+Nonce
+counter
+epoch + device + seq
+Keys
+one shared
+per device, chains
+Seal
 2.2 µs
-per 48-byte packet, pure JS, open in 1.8 µs
-no async round trip
-OVERHEAD
+48-byte packet, plain JS · open 1.8 µs
+Crypto overhead
 8 B
-tag only; the nonce is built from header fields
-AES-GCM: 28 B (12 nonce + 16 tag)
-WHOLE FRAME
+vs 28 B for AES-GCM: our nonce is free from the header
+Whole frame
 31 B
-plus payload: 21 B header, 8 B tag, 2 B CRC
-one frame, four specs
-AVALANCHE
++ payload: 21 B header, 8 B tag, 2 B CRC
+Avalanche
 50%
-output bits flipped per input bit after 3 rounds (47% after 2)
-ideal: 50%
-AES-GCM through WebCrypto measured 38.6 µs here, but most of that is the async call, not the cipher, so we don’t claim a speed-up. The win is size and no round trip.
-Measured in Node 22, 48-byte payload · weak EMBER-0: 0.56 µs
-14
+bits flipped per input bit after 3 rounds (ideal 50)
+Node 22 · AES-GCM (WebCrypto) 38.6 µs is mostly async overhead, so no speed-up claimed
+08
 
-> Notes: The cipher brief asks for time, memory and overhead. Lead with overhead: 8 bytes against AES-GCM’s 28, because our nonce comes free from header fields we already send. Speed: 2.2 microseconds to seal a 48-byte packet in plain JavaScript. Be fair about AES: WebCrypto measured 38.6 microseconds, but that is mostly the asynchronous call, so don’t say “17 times faster”. Avalanche reaches the ideal 50 percent after three rounds.
+Speaker notes: The cipher track asks for an original lightweight cipher that another team will try to break. EMBER is a duplex construction: a 256-bit state, half of it rate and half capacity, mixed only with add, rotate and XOR, so there are no tables to leak timing and it suits a tiny chip. We ship two versions on purpose. EMBER-0 has three rounds, no tag and a counter nonce, and that is what the rival team gets first; it falls. v2 uses twelve rounds to start and finish and six between blocks, a 64-bit tag checked before anything is decrypted, a nonce built from the header, and per-device keys from the chains. Lead the numbers with overhead: 8 bytes against AES-GCM’s 28. Seal time is 2.2 microseconds. Be fair about AES: WebCrypto measured 38.6 microseconds, but that is the async call, so don’t claim a speed-up. Say it’s an educational design that would need independent review.
 
-### 15. moment
-The demo moment
+## Slide 9 · attacks
+
+The rival attack arena
+Seven attacks. We hand them to our rivals.
+01
+Break EMBER-0
+Recover the key from one 32-byte known plaintext.
+key recovered
+v0 falls. Same attack on v2: nothing.
+02
+Replay
+Resend a captured siren command.
+key erased
+DUPLICATE at 2 s, KEY ERASED by ~12 s.
+03
+Bit-flip
+Change one bit in flight.
+tag fail
+Dropped before anything is decrypted.
+04
+Forge
+Invent a command from scratch.
+tag fail
+No key, no valid 64-bit tag.
+05
+Send early
+Fire a scheduled order before its time.
+no key
+Its key hasn’t been released yet.
+06
+Stolen key
+Act as a captured insider phone.
+evicted
+That phone is cut off; everyone else re-keys.
+07
+Jam
+Drop 60% of the radio for 8 s.
+still lands
+ACK, retry and repair get alerts through.
+Run it yourself
+Every attack is a button.
+The rival team holds a phone on ?hl=attack
+. Each verdict lands live on the big-screen arena at ?hl=arena
+.
+Outcomes against EMBER v2 are covered by unit tests
+09
+
+Speaker notes: The cipher challenge says teams swap algorithms and attack each other, so we built the arena and give the rival team the buttons. Start with Break EMBER-0: one 32-byte known plaintext recovers the weak cipher’s key, and the stamp says so. Then the same team throws everything at v2. A replay is caught as a duplicate, and once ten seconds pass it fails with KEY ERASED, because the key no longer exists. Bit-flips and forgeries fail the tag. Sending a scheduled order early fails because its key hasn’t been released. A stolen insider key gets that phone evicted while everyone else re-keys. Jamming that drops 60 percent of the radio for eight seconds still lets alerts land through ACKs, retries and repair. Line to land: the key isn’t hidden, it’s gone.
+
+## Slide 10 · demo
+
+[diagram]
+The live demo · 3 minutes
 Lights down. The room becomes the siren.
-EVACUATE sits on the big screen as bytes no one can read. A stolen phone approves alone: silence
-. Then three guardians in the room hold to approve, the key forms, and every phone wails and strobes amber on the same instant.
+Everyone scans the QR on the big screen. Every phone is a streetlight, three are guardians, and one belongs to the rival team. Nothing here is a video.
+0:00
+Hook
+Dallas, fake alerts, one line of idea.
+0:40
+The link
+A judge’s phone: loss slider, airplane mode, duplicate.
+1:10
+The city heals
+Rows go dark; the hub reroutes and times it.
+1:35
+The siren
+A stolen phone: silence. Three guardians hold. Every phone wails.
+2:20
+The arena
+Rivals break EMBER-0, then fail on v2.
+halflife-1qs.pages.dev · ?hl=hub on the projector · ?hl=node on every phone
+10
 
-> Notes: Describe it, then do it. The scheduled EVACUATE is on the hub as ciphertext. First the rival team approves from a single stolen phone: nothing opens and nobody’s siren sounds. Then three guardians in the audience hold to approve. When the third approval lands, the hub sets one fire instant about 0.7 seconds ahead, and every phone wails, strobes amber and vibrates together. Then a replay: KEY ERASED.
+Speaker notes: Describe the shape of the demo, then do it. Everything happens on real phones in the room. The link tests run on a judge’s phone, two rows of the audience go into airplane mode so the city has to heal, and then the climax: the scheduled EVACUATE sits on the hub as bytes nobody can read. The rival team approves from a single stolen phone and nothing happens. Then three guardians in the audience hold to approve, the key forms, and every phone wails and strobes amber on the same instant. Finish with the arena: EMBER-0 breaks, EMBER v2 holds. Fallback is the pre-recorded run in a third tab.
 
-### 16. honest
-What we claim, and what we don’t
-We say the limits out loud.
-THE MESH
-Hops between phones are logical and routed through the hub. Every failure you see, airplane mode and dropped frames, is real.
-ERASURE
-Erasing a key stops honest nodes from acting late. It can’t stop an insider who copied a key before it was erased.
-CLOCKS
-Phones disagree about time. The hub sends time beacons and we allow 1 s of skew.
-THE CIPHER
-EMBER is a one-night educational design. It needs independent review before anyone trusts it with a real siren.
-Known limits
-16
+## Slide 11 · build
 
-> Notes: Judges trust a team that knows where its system stops. Four honest lines: the mesh is logical over a hub, erasure protects against late action by honest nodes, not against an insider, clocks are synchronised by beacons with a one-second tolerance, and EMBER is an educational cipher. Saying this first takes the sting out of the hardest questions.
-
-### 17. arch
-Architecture
-Three screens, one transport, four small cores.
-HUB · ?hl=hub
-The big screen
-Join QR, key disclosure, the wave, delivery and heal charts, judge console.
-NODE · ?hl=node
-Each phone
-A streetlight: link tests, loss slider, duplicate injector, its own per-device key.
-ARENA · ?hl=arena
-The rivals
-Big-screen arena, plus an attack console on the rival’s phone at ?hl=attack.
-TRANSPORT
-One interface: Supabase realtime tonight, plus a local multi-tab mode. Swappable for UART or radio without touching the cores.
-SCHEDULER
-From Lastcall, fuzzed
+What we built · what we don’t claim
+Real code, honest limits.
+?hl=hub
+Big screen: QR join, key release, quorum panel, judge console
+?hl=node
+Every phone: a streetlight, guardian and siren
+?hl=arena
+Rivals: attack phone and live arena
+TRANSPORT INTERFACE
+realtime tonight · UART or radio tomorrow
+Scheduler
+From Lastcall, 1M fuzzed events
 EMBER
-v0 and v2, test vectors
-KEY CHAINS
-Erase and disclose
-FRAMING
-Seq window, CRC
-React + TypeScript · 57 automated tests · repo: github.com/MithunSidhaarth/lastcall
-17
+v0 and v2, with test vectors
+Key chains + quorum
+Erase, disclose, Shamir GF(256)
+Framing
+Seq window, COBS, CRC-16
+React + TypeScript · 58 automated tests passing
+The mesh is logical.
+Hops route through the hub. Every outage, dropped frame and recovery you see is real.
+Erasure binds honest nodes.
+It stops late action. It can’t stop an insider who copied a key before it was wiped.
+Clocks drift.
+Hub beacons keep phones in step, with 1 s of tolerance.
+EMBER is educational.
+Built in one night. It needs independent review before it guards a real siren.
+github.com/MithunSidhaarth/lastcall
+11
 
-> Notes: Three views of one app: the hub on the big screen, a node on every phone, and the arena and attack console for the rival team. They all talk through one transport interface. Tonight it is Supabase realtime, but the cores don’t know that, so the same code could sit on a UART or a radio. Underneath are four small cores: the scheduler we already proved, the cipher in both versions, the key chains and the framing.
+Speaker notes: Left side: three views of one app, the hub, the phones and the arena, all talking through one transport interface. Tonight that is a realtime channel, but the cores never see it, so the same code could sit on a UART or a radio. Underneath are four small cores: the scheduler we already proved with a million fuzzed events, the cipher in both versions, the key chains with the quorum, and the framing. Fifty-seven automated tests pass. Right side: say the limits before the judges ask. The mesh is logical over a hub, erasure protects against late action by honest nodes but not a determined insider, clocks are kept in step by beacons, and EMBER is an educational design.
 
-### 18. scale
-Scales to millions
-Load stays flat as the city grows.
-BROADCAST, NOT SESSIONS
-One key release per second reaches every device at once. No per-device handshakes, so load stays flat whether there are ten listeners or ten million.
-CHEAP TO VERIFY
-A device checks a released key with one hash against the last one it trusts. Constant work, no certificates, no round trip.
-ANY TRANSPORT
-The frame doesn’t care how it travels: cell broadcast, LoRa, FM RDS, Wi-Fi, phone-to-phone.
-ISOLATED BY DESIGN
-Separate key chains per zone and per tier, so a breach in one district or role doesn’t open the others.
-LAYERS ONTO WHAT CITIES RUN
-Cell broadcast and CAP alerting already reach whole populations, but a phone can’t check that an alert is genuine and current; researchers spoofed LTE emergency alerts in 2019. HALF-LIFE adds that authenticity-and-freshness layer.
-Architecture claim; tonight’s demo runs on one hub and a roomful of phones
-18
+## Slide 12 · close
 
-> Notes: The question every judge asks is whether this works beyond a room. The key point: the hub releases one key per second for everyone, so its work is constant no matter how many devices listen, and each device verifies a key with a single hash. Because the frame is transport-agnostic it can ride cell broadcast, LoRa, FM RDS or Wi-Fi, and per-zone, per-tier chains keep a compromise contained. Position it as the missing layer on top of existing alert systems, not a replacement. Be clear that tonight we demonstrate one hub and one room.
-
-### 19. close
+[diagram]
 HALF-LIFE
 Born late. Die on time.
+Keys that exist only inside their window. A crowd that has to agree. A frame that passes every test.
 halflife-1qs.pages.dev
-?hl=hub big screen · ?hl=node phones · ?hl=arena attack arena · ?hl=city city view
-Code: github.com/MithunSidhaarth/lastcall
+github.com/MithunSidhaarth/lastcall
 Team: [team name]
+?hl=hub big screen  ·  ?hl=node phones  ·  ?hl=arena attack arena  ·  ?hl=city city view
+Thank you
+12
 
-> Notes: Close on the line and leave this slide up for questions, so the join link stays on screen. Likely questions: what stops an insider keeping a key (nothing, we say so; erasure protects against honest late action); what about clock skew (hub beacons, 1 s tolerance); is EMBER secure (it’s an educational design, v0 is broken on purpose and v2 resists the attacks we showed); why one frame (because the same fields answer all four specs, which removes the seams where bugs live).
+Speaker notes: Close on the line and leave this slide up for questions, so the join link stays on screen. Likely questions: what stops an insider keeping a key (nothing, we say so; erasure protects against honest late action); what if attackers bring k phones (they need k guardian approvals from people, inside ten seconds); clock skew (hub beacons, 1 s tolerance); is EMBER secure (educational, v0 broken on purpose, v2 resists the attacks we showed); why one frame (the same fields answer all four specs, which removes the seams where bugs live).
