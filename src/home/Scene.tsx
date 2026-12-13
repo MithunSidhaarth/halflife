@@ -1,8 +1,9 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, MeshReflectorMaterial, PerformanceMonitor, useGLTF, useTexture } from '@react-three/drei';
-import { Bloom, ChromaticAberration, DepthOfField, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { Environment, PerformanceMonitor, useGLTF, useTexture } from '@react-three/drei';
+import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
-import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import type { Story } from './story';
 
@@ -30,39 +31,46 @@ const M = '/hero/models/';
 
 type Quality = 'high' | 'mid' | 'low';
 
-export default function Scene({ story }: { story: Story }) {
+const ENV_ROT = new THREE.Euler(0, HDRI_ROT, 0);
+
+function Scene({ story, active = true }: { story: Story; active?: boolean }) {
   const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const [q, setQ] = useState<Quality>(coarse ? 'low' : 'high');
-  const [dpr, setDpr] = useState(coarse ? 1.25 : 1.5);
+  const maxDpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, coarse ? 1 : 1.25);
+  const [dpr, setDpr] = useState(maxDpr);
+  // Quality only ever steps down, so effects are never torn down and rebuilt back and forth.
+  const stepDown = () => {
+    setDpr(1);
+    setQ((x) => (x === 'high' ? 'mid' : 'low'));
+  };
   return (
     <Canvas
       dpr={dpr}
-      camera={{ position: [3.5, 2.6, 24], fov: 46, near: 0.1, far: 400 }}
-      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
+      frameloop={active ? 'always' : 'never'}
+      camera={{ position: [3.5, 2.6, 24], fov: 46, near: 0.5, far: 400 }}
+      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true }}
       onCreated={({ gl }) => { gl.toneMapping = THREE.NoToneMapping; }}
       onPointerDown={() => story.replay()}
     >
-      <PerformanceMonitor
-        onDecline={() => { setDpr(1); setQ((x) => (x === 'high' ? 'mid' : 'low')); }}
-        onIncline={() => setDpr((d) => Math.min(d + 0.25, coarse ? 1.5 : 1.75))}
-      />
+      <PerformanceMonitor bounds={() => [40, 58]} flipflops={2} onDecline={stepDown} onFallback={() => { setDpr(1); setQ('low'); }} />
       <color attach="background" args={['#06080b']} />
       <fogExp2 attach="fog" args={['#120f12', 0.0125]} />
       <Rig />
       <Suspense fallback={null}>
         <Environment
-          files={coarse ? '/hero/shanghai_bund_1k.hdr' : '/hero/shanghai_bund_2k.hdr'}
+          files="/hero/shanghai_bund_1k.hdr"
           background
           backgroundIntensity={0.42}
           environmentIntensity={0.32}
-          backgroundRotation={[0, HDRI_ROT, 0]}
-          environmentRotation={[0, HDRI_ROT, 0]}
+          backgroundRotation={ENV_ROT}
+          environmentRotation={ENV_ROT}
         />
         <ambientLight intensity={0.03} />
         <directionalLight position={[-30, 40, 10]} intensity={0.15} color="#9fb5d6" />
-        <Road quality={q} />
+        <Road />
         <Buildings />
         <Streetlights story={story} quality={q} />
+        <WetReflections />
         <Props />
         <Traffic />
         <Mast story={story} />
@@ -70,33 +78,23 @@ export default function Scene({ story }: { story: Story }) {
       <KeyRing story={story} />
       <Disclosure story={story} />
       <Replay story={story} />
-      <Rain count={q === 'low' ? 500 : 1400} />
+      <Rain count={q === 'low' ? 350 : 800} />
       <Post quality={q} />
     </Canvas>
   );
 }
 
+export default memo(Scene);
+
 /* ---------------- post ---------------- */
 
 function Post({ quality }: { quality: Quality }) {
-  if (quality === 'low') {
-    return (
-      <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={1.0} luminanceThreshold={0.75} luminanceSmoothing={0.2} />
-        <ToneMapping mode={ToneMappingMode.AGX} />
-        <Vignette offset={0.25} darkness={0.8} />
-      </EffectComposer>
-    );
-  }
   return (
-    <EffectComposer multisampling={0}>
-      <N8AO aoRadius={2} intensity={2.5} distanceFalloff={1} quality={quality === 'high' ? 'medium' : 'performance'} halfRes />
-      {quality === 'high' ? <DepthOfField target={[0, 14, MAST_Z]} focalLength={0.16} bokehScale={0.9} height={480} /> : <></>}
-      <Bloom mipmapBlur intensity={1.1} luminanceThreshold={0.8} luminanceSmoothing={0.25} radius={0.78} />
-      <ChromaticAberration offset={new THREE.Vector2(0.0005, 0.0003)} radialModulation modulationOffset={0.45} />
+    <EffectComposer multisampling={0} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={1.05} luminanceThreshold={0.8} luminanceSmoothing={0.25} radius={0.75} levels={quality === 'low' ? 5 : 7} />
       <ToneMapping mode={ToneMappingMode.AGX} />
-      <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.14} />
-      <Vignette offset={0.22} darkness={0.82} />
+      {quality !== 'low' ? <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.12} /> : <></>}
+      <Vignette offset={0.22} darkness={0.8} />
     </EffectComposer>
   );
 }
@@ -196,7 +194,9 @@ function markingsTexture() {
   return t;
 }
 
-function Road({ quality }: { quality: Quality }) {
+const ROAD_NORMAL = new THREE.Vector2(0.6, 0.6);
+
+function Road() {
   const asphalt = useTexture([T + 'asphalt_02_diff.webp', T + 'asphalt_02_nor.webp', T + 'asphalt_02_rough.webp']);
   const pave = useTexture([T + 'concrete_pavement_diff.webp', T + 'concrete_pavement_nor.webp', T + 'concrete_pavement_rough.webp']);
   const puddles = useMemo(puddleTexture, []);
@@ -216,26 +216,15 @@ function Road({ quality }: { quality: Quality }) {
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -40]}>
         <planeGeometry args={[14, 140]} />
-        <MeshReflectorMaterial
+        <meshStandardMaterial
           map={asphalt[0]}
           normalMap={asphalt[1]}
-          normalScale={new THREE.Vector2(0.6, 0.6)}
+          normalScale={ROAD_NORMAL}
           roughnessMap={puddles}
-          distortionMap={asphalt[2]}
-          distortion={0.25}
-          blur={[300, 80]}
-          resolution={quality === 'high' ? 1024 : 512}
-          mixBlur={4}
-          mixStrength={16}
-          mixContrast={1.1}
-          roughness={0.55}
-          depthScale={0.9}
-          minDepthThreshold={0.35}
-          maxDepthThreshold={1.3}
+          roughness={0.62}
+          metalness={0.35}
           color="#8f949c"
-          metalness={0.55}
-          mirror={0.75}
-          envMapIntensity={0.7}
+          envMapIntensity={1.1}
         />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -40]}>
@@ -364,103 +353,151 @@ function buildFacade(k: Kind, diff: CanvasImageSource, nor: CanvasImageSource, s
 
 type B = { x: number; z: number; w: number; d: number; h: number; style: number };
 
-function Buildings() {
-  const styles = useFacades();
-  const blocks = useMemo(() => {
-    const out: B[] = [];
-    let s = 3;
-    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    for (const side of [-1, 1]) {
-      let z = 14;
-      while (z > -118) {
-        const d = 7 + rnd() * 9;
-        const near = Math.abs(z - d / 2 - MAST_Z) < 12; // open the plaza
-        if (!near) {
-          const w = 8 + rnd() * 8;
-          const h = 12 + rnd() * 34 + (z < -50 ? 20 * rnd() : 0);
-          out.push({ x: side * (10.2 + w / 2), z: z - d / 2, w, d, h, style: Math.floor(rnd() * KINDS.length) });
-        }
-        z -= d + 0.4;
+const hash = (seed: number, n: number) => { const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+function cityBlocks() {
+  const out: B[] = [];
+  let s = 3;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (const side of [-1, 1]) {
+    let z = 14;
+    while (z > -118) {
+      const d = 7 + rnd() * 9;
+      const near = Math.abs(z - d / 2 - MAST_Z) < 12; // open the plaza
+      if (!near) {
+        const w = 8 + rnd() * 8;
+        const h = 12 + rnd() * 34 + (z < -50 ? 20 * rnd() : 0);
+        out.push({ x: side * (10.2 + w / 2), z: z - d / 2, w, d, h, style: Math.floor(rnd() * KINDS.length) });
       }
+      z -= d + 0.4;
     }
-    // a few tall towers set back on each side; the gap at the end stays open to the real skyline
-    for (const [x, z, h] of [[-34, -70, 74], [-26, -96, 58], [30, -84, 88], [40, -60, 52], [-46, -40, 64], [48, -30, 70]] as const) {
-      out.push({ x, z, w: 12, d: 12, h, style: 3 });
-    }
-    return out;
-  }, []);
-  return (
-    <group>
-      {blocks.map((b, i) => (
-        <Building key={i} b={b} tex={styles[b.style]} seed={i} />
-      ))}
-    </group>
-  );
+  }
+  // a few tall towers set back on each side; the gap at the end stays open to the real skyline
+  for (const [x, z, h] of [[-34, -70, 74], [-26, -96, 58], [30, -84, 88], [40, -60, 52], [-46, -40, 64], [48, -30, 70]] as const) {
+    out.push({ x, z, w: 12, d: 12, h, style: 3 });
+  }
+  return out;
 }
 
-function Building({ b, tex, seed }: { b: B; tex: ReturnType<typeof buildFacade>; seed: number }) {
-  const r = (n: number) => { const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
-  const mats = useMemo(() => {
-    const mk = (faceW: number) => {
-      const set = (t: THREE.Texture, u: number, v: number, ox = 0, oy = 0) => { const c = t.clone(); c.repeat.set(u, v); c.offset.set(ox, oy); c.needsUpdate = true; return c; };
-      const u = faceW / (UNIT_BAYS * BAY), v = b.h / (UNIT_FLOORS * FLOOR);
-      return new THREE.MeshStandardMaterial({
-        map: set(tex.map, u, v),
-        normalMap: set(tex.normalMap, u, v),
-        roughnessMap: set(tex.roughnessMap, u, v),
-        emissiveMap: set(tex.emissiveMap, faceW / (LIT_BAYS * BAY), b.h / (LIT_FLOORS * FLOOR), r(9), r(10)),
+/**
+ * All facades of one style in a single mesh. uv carries the wall/window detail at real scale,
+ * uv1 carries the lit-window pattern (bigger repeat, random offset per building), so every
+ * building of a style shares one material and one draw call.
+ */
+function facadeGeometry(blocks: B[], seedBase: number) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], uv1: number[] = [], idx: number[] = [];
+  const unitW = UNIT_BAYS * BAY, unitH = UNIT_FLOORS * FLOOR, litW = LIT_BAYS * BAY, litH = LIT_FLOORS * FLOOR;
+  blocks.forEach((b, bi) => {
+    const ox = Math.floor(hash(seedBase + bi, 9) * LIT_BAYS), oy = Math.floor(hash(seedBase + bi, 10) * LIT_FLOORS); // whole bays/floors so lights sit in windows
+    const hw = b.w / 2, hd = b.d / 2;
+    // four walls: [corner a (x,z), corner b (x,z), normal]
+    const walls: [number, number, number, number, number, number][] = [
+      [-hw, hd, hw, hd, 0, 1],
+      [hw, -hd, -hw, -hd, 0, -1],
+      [hw, hd, hw, -hd, 1, 0],
+      [-hw, -hd, -hw, hd, -1, 0],
+    ];
+    for (const [ax, az, bx, bz, nx, nz] of walls) {
+      const len = Math.hypot(bx - ax, bz - az);
+      const base = pos.length / 3;
+      const corners: [number, number, number, number][] = [[ax, 0, az, 0], [bx, 0, bz, 1], [bx, b.h, bz, 1], [ax, b.h, az, 0]];
+      for (const [x, y, z, t] of corners) {
+        pos.push(b.x + x, y, b.z + z);
+        nor.push(nx, 0, nz);
+        uv.push((t * len) / unitW, y / unitH);
+        uv1.push((t * len) / litW + ox / LIT_BAYS, y / litH + oy / LIT_FLOORS);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2));
+  g.setIndex(idx);
+  // tangents for the normal map come from derivatives in the shader; nothing else needed
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Roofs, parapets, canopies and rooftop plant: plain geometry merged into one mesh. */
+function massingGeometry(blocks: B[]) {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, x: number, y: number, z: number) => {
+    g.deleteAttribute('uv');
+    g.translate(x, y, z);
+    parts.push(g);
+  };
+  blocks.forEach((b, i) => {
+    const r = (n: number) => hash(i, n);
+    add(new THREE.BoxGeometry(b.w + 0.3, 0.7, b.d + 0.3), b.x, b.h + 0.35, b.z);
+    add(new THREE.BoxGeometry(b.w + 0.5, 0.22, b.d + 0.5), b.x, 4.1, b.z);
+    add(new THREE.BoxGeometry(b.w + 0.12, 0.7, b.d + 0.12), b.x, 0.35, b.z); // granite plinth
+    add(new THREE.BoxGeometry(b.w * 0.35, 2, b.d * 0.35), b.x + (r(3) - 0.5) * b.w * 0.4, b.h + 1.3, b.z + (r(4) - 0.5) * b.d * 0.4);
+    if (r(5) > 0.5) add(new THREE.CylinderGeometry(0.8, 0.8, 2.2, 12), b.x + (r(6) - 0.5) * b.w * 0.5, b.h + 1.4, b.z + (r(7) - 0.5) * b.d * 0.5);
+    if (b.h > 30) add(new THREE.CylinderGeometry(0.05, 0.09, 6, 5), b.x, b.h + 3, b.z);
+  });
+  return mergeGeometries(parts)!;
+}
+
+function Buildings() {
+  const styles = useFacades();
+  const blocks = useMemo(cityBlocks, []);
+  const facades = useMemo(
+    () => KINDS.map((_, k) => {
+      const mine = blocks.filter((b) => b.style === k);
+      const tex = styles[k];
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex.map,
+        normalMap: tex.normalMap,
+        roughnessMap: tex.roughnessMap,
+        emissiveMap: tex.emissiveMap,
         emissive: new THREE.Color('#ffffff'),
         emissiveIntensity: 1.5,
         metalness: tex.glassy ? 0.4 : 0.05,
         roughness: 1,
         envMapIntensity: tex.glassy ? 1.5 : 0.8,
       });
-    };
-    const side = mk(b.d);
-    const front = mk(b.w);
-    const roof = new THREE.MeshStandardMaterial({ color: '#1a1c20', roughness: 0.9 });
-    return [side, side, roof, roof, front, front];
-  }, [b, tex, seed]);
+      tex.emissiveMap.channel = 1;
+      return { geo: facadeGeometry(mine, k * 1000), mat };
+    }),
+    [blocks, styles],
+  );
+  const massing = useMemo(() => massingGeometry(blocks), [blocks]);
+  const beacons = useMemo(() => blocks.map((b, i) => ({ b, i })).filter(({ b }) => b.h > 30).map(({ b, i }) => ({ p: [b.x, b.h + 6.1, b.z] as const, phase: hash(i, 8) * 6 })), [blocks]);
   return (
-    <group position={[b.x, 0, b.z]}>
-      <mesh position={[0, b.h / 2, 0]} material={mats}>
-        <boxGeometry args={[b.w, b.h, b.d]} />
+    <group>
+      {facades.map((f, i) => <mesh key={i} geometry={f.geo} material={f.mat} />)}
+      <mesh geometry={massing}>
+        <meshStandardMaterial color="#2c2d31" roughness={0.8} metalness={0.25} />
       </mesh>
-      {/* parapet and cornice */}
-      <mesh position={[0, b.h + 0.35, 0]}>
-        <boxGeometry args={[b.w + 0.3, 0.7, b.d + 0.3]} />
-        <meshStandardMaterial color="#3a3b3e" roughness={0.75} />
-      </mesh>
-      {/* shopfront band at street level */}
-      <mesh position={[0, 2, 0]}>
-        <boxGeometry args={[b.w + 0.08, 4, b.d + 0.08]} />
-        <meshStandardMaterial color="#0c0e11" emissive={r(1) > 0.5 ? '#ffb46b' : '#9fd6ff'} emissiveIntensity={r(2) > 0.5 ? 0.5 : 0.06} roughness={0.18} metalness={0.1} envMapIntensity={0.45} />
-      </mesh>
-      <mesh position={[0, 4.1, 0]}>
-        <boxGeometry args={[b.w + 0.5, 0.22, b.d + 0.5]} />
-        <meshStandardMaterial color="#2a2b2e" roughness={0.6} metalness={0.3} />
-      </mesh>
-      {/* rooftop plant */}
-      <mesh position={[(r(3) - 0.5) * b.w * 0.4, b.h + 1.3, (r(4) - 0.5) * b.d * 0.4]}>
-        <boxGeometry args={[b.w * 0.35, 2, b.d * 0.35]} />
-        <meshStandardMaterial color="#2a2c31" roughness={0.8} metalness={0.3} />
-      </mesh>
-      {r(5) > 0.5 && (
-        <mesh position={[(r(6) - 0.5) * b.w * 0.5, b.h + 1.4, (r(7) - 0.5) * b.d * 0.5]}>
-          <cylinderGeometry args={[0.8, 0.8, 2.2, 16]} />
-          <meshStandardMaterial color="#3a3229" roughness={0.85} />
-        </mesh>
-      )}
-      {b.h > 30 && (
-        <group position={[0, b.h, 0]}>
-          <mesh position={[0, 3, 0]}>
-            <cylinderGeometry args={[0.05, 0.09, 6, 6]} />
-            <meshStandardMaterial color="#555" metalness={0.8} roughness={0.4} />
-          </mesh>
-          <AviationLight position={[0, 6.1, 0]} phase={r(8) * 6} />
-        </group>
-      )}
+      <AviationLights items={beacons} />
     </group>
+  );
+}
+
+/** Red obstruction lights on tall roofs, one instanced draw. */
+function AviationLights({ items }: { items: { p: readonly [number, number, number]; phase: number }[] }) {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const col = useMemo(() => new THREE.Color(), []);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    items.forEach((it, i) => ref.current.setMatrixAt(i, m.makeTranslation(it.p[0], it.p[1], it.p[2])));
+    ref.current.instanceMatrix.needsUpdate = true;
+  }, [items]);
+  useFrame(({ clock }) => {
+    items.forEach((it, i) => {
+      const on = Math.sin(clock.elapsedTime * 2.2 + it.phase) > 0.6;
+      ref.current.setColorAt(i, col.setRGB(on ? 4 : 0.25, on ? 0.25 : 0.02, on ? 0.2 : 0.02));
+    });
+    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
+      <sphereGeometry args={[0.16, 8, 6]} />
+      <meshBasicMaterial toneMapped={false} />
+    </instancedMesh>
   );
 }
 
@@ -525,6 +562,9 @@ const place = (x: number, y: number, z: number, ry = 0, s = 1) =>
 
 /* ---------------- streetlights: each lantern is a phone on the network ---------------- */
 
+/** Live lantern colours, written by Streetlights each frame and read by their road reflections. */
+const LAMP_COLORS: THREE.Color[] = [];
+
 const LAMP_SCALE = 1.45;
 const LAMPS: { x: number; z: number; d: number }[] = (() => {
   const out: { x: number; z: number; d: number }[] = [];
@@ -532,6 +572,7 @@ const LAMPS: { x: number; z: number; d: number }[] = (() => {
     if (Math.abs(z - MAST_Z) < 8) continue;
     for (const s of [-1, 1]) out.push({ x: s * 7.55, z: z + (s > 0 ? 4.5 : 0), d: Math.abs(z - MAST_Z) });
   }
+  out.forEach(() => LAMP_COLORS.push(new THREE.Color()));
   return out;
 })();
 
@@ -551,7 +592,7 @@ function Streetlights({ story, quality }: { story: Story; quality: Quality }) {
   const glows = useRef<THREE.InstancedMesh>(null!);
   const cones = useRef<THREE.InstancedMesh>(null!);
   const lights = useRef<THREE.PointLight[]>([]);
-  const nLights = quality === 'high' ? 8 : quality === 'mid' ? 4 : 0;
+  const nLights = quality === 'high' ? 4 : 0;
   const lit = useMemo(() => LAMPS.map((l, i) => ({ l, i })).filter(({ l }) => l.z > -6).slice(0, nLights), [nLights]);
   const col = useMemo(() => new THREE.Color(), []);
   const c2 = useMemo(() => new THREE.Color(), []);
@@ -568,7 +609,7 @@ function Streetlights({ story, quality }: { story: Story; quality: Quality }) {
     glows.current.instanceMatrix.needsUpdate = true;
     cones.current.instanceMatrix.needsUpdate = true;
   }, [matrices, bulbY, m]);
-  const colors = useMemo(() => LAMPS.map(() => new THREE.Color()), []);
+  const colors = LAMP_COLORS;
   useFrame(({ clock }) => {
     const since = story.sinceRelease;
     const phase = story.phase;
@@ -667,6 +708,54 @@ function volumetricShaft() {
   });
 }
 
+/** Soft vertical smear: how a point light reflects in a wet road. */
+function streakTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 256;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(64, 256);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 64; x++) {
+      const dx = (x - 31.5) / 32, dy = (y - 127.5) / 128;
+      const v = Math.exp(-dx * dx * 7) * Math.exp(-dy * dy * 3.2) * (0.75 + 0.25 * Math.sin(y * 0.9 + x * 0.3));
+      const o = (y * 64 + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
+      img.data[o + 3] = Math.round(Math.max(0, Math.min(1, v)) * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Lantern reflections on the wet asphalt; cheap stand-in for a mirror pass, follows the amber wave. */
+function WetReflections() {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const tex = useMemo(streakTexture, []);
+  const c = useMemo(() => new THREE.Color(), []);
+  useLayoutEffect(() => {
+    const m = new THREE.Object3D();
+    LAMPS.forEach((l, i) => {
+      m.position.set(Math.sign(l.x) * 6.2, 0.02, l.z + 3.2);
+      m.rotation.set(-Math.PI / 2, 0, 0);
+      m.updateMatrix();
+      ref.current.setMatrixAt(i, m.matrix);
+    });
+    ref.current.instanceMatrix.needsUpdate = true;
+  }, []);
+  useFrame(() => {
+    LAMPS.forEach((_, i) => ref.current.setColorAt(i, c.copy(LAMP_COLORS[i]).multiplyScalar(0.16)));
+    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, LAMPS.length]} frustumCulled={false}>
+      <planeGeometry args={[1.3, 9]} />
+      <meshBasicMaterial map={tex} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
 /* ---------------- street furniture ---------------- */
 
 function Props() {
@@ -728,6 +817,8 @@ function Traffic() {
   const glass = useRef<THREE.InstancedMesh>(null!);
   const wheels = useRef<THREE.InstancedMesh>(null!);
   const lights = useRef<THREE.InstancedMesh>(null!);
+  const glints = useRef<THREE.InstancedMesh>(null!);
+  const streak = useMemo(streakTexture, []);
   const body = useMemo(carGeometry, []);
   const win = useMemo(glassGeometry, []);
   const cars = useMemo(
@@ -774,6 +865,15 @@ function Traffic() {
         const j = i * 4 + (end === 1 ? 0 : 2) + (s > 0 ? 1 : 0);
         lights.current.setMatrixAt(j, m.matrix);
         lights.current.setColorAt(j, front ? col.setRGB(7, 6.6, 5.6) : col.setRGB(5, 0.18, 0.12));
+        // the pair facing the camera smears down the wet road towards it
+        if (front === c.toward) {
+          m.position.set(c.lane + s * 0.62, 0.025, zz + 2.4);
+          m.rotation.set(-Math.PI / 2, 0, 0);
+          m.updateMatrix();
+          const k = i * 2 + (s > 0 ? 1 : 0);
+          glints.current.setMatrixAt(k, m.matrix);
+          glints.current.setColorAt(k, front ? col.setRGB(0.55, 0.5, 0.42) : col.setRGB(0.5, 0.03, 0.02));
+        }
       }
     });
     bodies.current.instanceMatrix.needsUpdate = true;
@@ -781,18 +881,24 @@ function Traffic() {
     wheels.current.instanceMatrix.needsUpdate = true;
     lights.current.instanceMatrix.needsUpdate = true;
     if (lights.current.instanceColor) lights.current.instanceColor.needsUpdate = true;
+    glints.current.instanceMatrix.needsUpdate = true;
+    if (glints.current.instanceColor) glints.current.instanceColor.needsUpdate = true;
   });
   return (
     <>
       <instancedMesh ref={bodies} args={[body, undefined, N]} frustumCulled={false}>
-        <meshPhysicalMaterial metalness={0.6} roughness={0.32} clearcoat={1} clearcoatRoughness={0.06} envMapIntensity={1.6} />
+        <meshStandardMaterial metalness={0.65} roughness={0.22} envMapIntensity={1.6} />
       </instancedMesh>
       <instancedMesh ref={glass} args={[win, undefined, N]} frustumCulled={false}>
-        <meshPhysicalMaterial color="#050608" metalness={0.2} roughness={0.04} envMapIntensity={2} />
+        <meshStandardMaterial color="#050608" metalness={0.2} roughness={0.04} envMapIntensity={2} />
       </instancedMesh>
       <instancedMesh ref={wheels} args={[undefined, undefined, N * 4]} frustumCulled={false}>
         <cylinderGeometry args={[0.34, 0.34, 0.24, 18]} />
         <meshStandardMaterial color="#0b0b0c" roughness={0.8} />
+      </instancedMesh>
+      <instancedMesh ref={glints} args={[undefined, undefined, N * 2]} frustumCulled={false}>
+        <planeGeometry args={[0.7, 5]} />
+        <meshBasicMaterial map={streak} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={lights} args={[undefined, undefined, N * 4]} frustumCulled={false}>
         <boxGeometry args={[0.36, 0.12, 0.08]} />
@@ -850,6 +956,12 @@ function Mast({ story }: { story: Story }) {
     }
     return parts;
   }, []);
+  const trussGeo = useMemo(() => mergeGeometries(truss.map((t) => {
+    const g = new THREE.CylinderGeometry(t.r, t.r, t.len, 6);
+    g.applyQuaternion(t.q);
+    g.translate(t.p.x, t.p.y, t.p.z);
+    return g;
+  }))!, [truss]);
   useFrame(({ clock }, dt) => {
     const live = story.phase === 'live';
     beacon.current.rotation.y += dt * (live ? 3.6 : 0.4);
@@ -865,11 +977,7 @@ function Mast({ story }: { story: Story }) {
         <cylinderGeometry args={[2.2, 2.5, 0.8, 32]} />
         <meshStandardMaterial color="#4a4d52" roughness={0.85} />
       </mesh>
-      {truss.map((t, i) => (
-        <mesh key={i} position={t.p} quaternion={t.q} material={steel}>
-          <cylinderGeometry args={[t.r, t.r, t.len, 6]} />
-        </mesh>
-      ))}
+      <mesh geometry={trussGeo} material={steel} />
       <mesh position={[0, MAST_H, 0]}>
         <cylinderGeometry args={[1.4, 1.4, 0.12, 24]} />
         <meshStandardMaterial color="#3b3f46" metalness={0.7} roughness={0.4} />
@@ -911,11 +1019,11 @@ function Mast({ story }: { story: Story }) {
 
 /** Floodlights in the plaza wash the mast from below so it reads against the sky. */
 function MastUplights() {
-  const targets = useMemo(() => [0, 1, 2].map(() => new THREE.Object3D()), []);
+  const targets = useMemo(() => [0, 1].map(() => new THREE.Object3D()), []);
   return (
     <>
-      {[0, 1, 2].map((i) => {
-        const a = (i / 3) * Math.PI * 2 + 0.5;
+      {[0, 1].map((i) => {
+        const a = i * Math.PI + 0.9;
         const p: [number, number, number] = [Math.cos(a) * 4.5, 0.3, Math.sin(a) * 4.5];
         targets[i].position.set(0, MAST_H * 0.8, 0);
         return (
