@@ -11,7 +11,7 @@ import {S6Duel} from './scenes/S6Duel';
 import {S7Proof} from './scenes/S7Proof';
 import {S8Close} from './scenes/S8Close';
 import {Short, SHORT_FRAMES} from './Short';
-import {HL30, HL_FRAMES} from './hl/HL30';
+import {HL30, HL_FRAMES, INSERT_LONG} from './hl/HL30';
 
 export const SCENES: [React.FC, number][] = [
   [S1Cold, 300],
@@ -48,6 +48,7 @@ export const Root: React.FC = () => (
   <>
     <Composition id="Explainer" component={Explainer} durationInFrames={TOTAL} fps={30} width={1920} height={1080} />
     <Composition id="Short30" component={Short} durationInFrames={SHORT_FRAMES} fps={30} width={1920} height={1080} />
-    <Composition id="HalfLife30" component={HL30} durationInFrames={HL_FRAMES} fps={30} width={1920} height={1080} />
+    <Composition id="HalfLife30" component={HL30} durationInFrames={HL_FRAMES} fps={30} width={1920} height={1080} defaultProps={{long: false}} />
+    <Composition id="HalfLife38" component={HL30} durationInFrames={HL_FRAMES + INSERT_LONG} fps={30} width={1920} height={1080} defaultProps={{long: true}} />
   </>
 );

@@ -346,8 +346,12 @@ export const H7Close: React.FC = () => (
       <Words text={HL.tagline} at={36} size={40} color={C.paper} />
       <Eyebrow at={60} color={C.dim}>
         {HL.track}
-        {HL.url ? ` · ${HL.url}` : ''}
       </Eyebrow>
+      {HL.url && (
+        <Eyebrow at={68} color={C.blue} style={{textTransform: 'none', letterSpacing: '0.04em', fontSize: 24}}>
+          {HL.url}
+        </Eyebrow>
+      )}
     </AbsoluteFill>
   </Backdrop>
 );
