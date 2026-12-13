@@ -2,7 +2,7 @@
 
 **City commands that are born late and die on time.** A command's key exists only inside its window. Too early, and the key hasn't been released yet. Too late, and every honest device has already erased it. A recorded command is just noise tomorrow.
 
-**Live:** [lastcall-a9c.pages.dev](https://lastcall-a9c.pages.dev) · [hub, big screen](https://lastcall-a9c.pages.dev/?hl=hub) · [join as a streetlight, phone](https://lastcall-a9c.pages.dev/?hl=node) · [3D city command](https://lastcall-a9c.pages.dev/?hl=city) · [attack arena](https://lastcall-a9c.pages.dev/?hl=arena)
+**Live:** [halflife-1qs.pages.dev](https://halflife-1qs.pages.dev) · [hub, big screen](https://halflife-1qs.pages.dev/?hl=hub) · [join as a streetlight, phone](https://halflife-1qs.pages.dev/?hl=node) · [3D city command](https://halflife-1qs.pages.dev/?hl=city) · [attack arena](https://halflife-1qs.pages.dev/?hl=arena)
 
 ![HALF-LIFE home: born late, die on time](docs/media/halflife/home.jpg)
 
