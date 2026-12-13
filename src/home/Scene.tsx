@@ -2,37 +2,31 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, MeshReflectorMaterial, PerformanceMonitor, useGLTF, useTexture } from '@react-three/drei';
 import { Bloom, ChromaticAberration, DepthOfField, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Story } from './story';
 
 /*
   A wet avenue at night, looking up at the city's siren mast.
-  Real assets, all CC0 from Poly Haven (polyhaven.com), served from public/assets/hero:
-  - HDRI: Shanghai Bund (night skyline) lights the scene and fills the sky.
-  - PBR textures: asphalt_02 (road), concrete_pavement (sidewalks, plaza), concrete_tile_facade (towers).
-  - Draco GLB models: street_lamp_01 (avenue lamps), street_lamp_02 (wall lanterns), fire_hydrant,
-    concrete_road_barrier (plaza cordon), flood_lights (mast uplights).
-  The mast, key ring, disclosure wave, replay bolt and rain stay procedural: they are the story.
+  Real assets, all CC0 from Poly Haven, self-hosted in public/hero:
+    - sky + lighting: "Shanghai Bund" night HDRI (the real skyline sits at the end of the avenue)
+    - surfaces: asphalt_02, concrete_pavement, concrete_tile_facade, rectangular_facade_tiles, concrete_panels (PBR)
+    - props: street_lamp_01, fire_hydrant, concrete_road_barrier (Draco GLB)
+  Window lighting, the mast, the key ring and the story effects stay procedural because they are the story.
 */
-
-const A = '/assets/hero';
-const DRACO = '/draco/';
-const HDRI = `${A}/hdri/shanghai_bund_1k.hdr`;
-const MODELS = ['street_lamp_01', 'street_lamp_02', 'fire_hydrant', 'concrete_road_barrier', 'flood_lights'] as const;
-const glb = (n: (typeof MODELS)[number]) => `${A}/models/${n}.glb`;
-const tex = (n: string) => `${A}/tex/${n}.webp`;
 
 const AMBER = new THREE.Color('#FF9F43');
 const EMBERC = new THREE.Color('#FF6B3D');
 const SKY = new THREE.Color('#5CC8FF');
 const RED = new THREE.Color('#FF3B3B');
-const LAMP = new THREE.Color('#FFD9A6');
+const LAMP = new THREE.Color('#FFC98A');
 const MAST_Z = -40;
 const MAST_H = 19;
 const WAVE_SPEED = 16;
-/** Turns the Bund HDRI so the lit skyline sits at the far end of the avenue. */
-const HDRI_YAW = 0.31 * Math.PI * 2;
+const HDRI_ROT = 1.55; // turns the Pudong skyline to the end of the avenue
+const DRACO = '/draco/';
+const T = '/hero/tex/';
+const M = '/hero/models/';
 
 type Quality = 'high' | 'mid' | 'low';
 
@@ -43,7 +37,7 @@ export default function Scene({ story }: { story: Story }) {
   return (
     <Canvas
       dpr={dpr}
-      camera={{ position: [3.5, 2.6, 24], fov: 46, near: 0.1, far: 260 }}
+      camera={{ position: [3.5, 2.6, 24], fov: 46, near: 0.1, far: 400 }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       onCreated={({ gl }) => { gl.toneMapping = THREE.NoToneMapping; }}
       onPointerDown={() => story.replay()}
@@ -53,23 +47,30 @@ export default function Scene({ story }: { story: Story }) {
         onIncline={() => setDpr((d) => Math.min(d + 0.25, coarse ? 1.5 : 1.75))}
       />
       <color attach="background" args={['#06080b']} />
-      <fogExp2 attach="fog" args={['#0b0f16', 0.017]} />
-      <ambientLight intensity={0.05} />
-      <directionalLight position={[-30, 40, 10]} intensity={0.25} color="#9fb5d6" />
+      <fogExp2 attach="fog" args={['#120f12', 0.0125]} />
       <Rig />
       <Suspense fallback={null}>
-        <Environment files={HDRI} environmentIntensity={0.45} background backgroundIntensity={0.22} backgroundBlurriness={0.015} backgroundRotation={[0, HDRI_YAW, 0]} environmentRotation={[0, HDRI_YAW, 0]} />
+        <Environment
+          files={coarse ? '/hero/shanghai_bund_1k.hdr' : '/hero/shanghai_bund_2k.hdr'}
+          background
+          backgroundIntensity={0.42}
+          environmentIntensity={0.32}
+          backgroundRotation={[0, HDRI_ROT, 0]}
+          environmentRotation={[0, HDRI_ROT, 0]}
+        />
+        <ambientLight intensity={0.03} />
+        <directionalLight position={[-30, 40, 10]} intensity={0.15} color="#9fb5d6" />
         <Road quality={q} />
         <Buildings />
-        <Streetlights story={story} />
+        <Streetlights story={story} quality={q} />
         <Props />
         <Traffic />
         <Mast story={story} />
-        <KeyRing story={story} />
-        <Disclosure story={story} />
-        <Replay story={story} />
-        <Rain count={q === 'low' ? 500 : 1400} />
       </Suspense>
+      <KeyRing story={story} />
+      <Disclosure story={story} />
+      <Replay story={story} />
+      <Rain count={q === 'low' ? 500 : 1400} />
       <Post quality={q} />
     </Canvas>
   );
@@ -81,21 +82,21 @@ function Post({ quality }: { quality: Quality }) {
   if (quality === 'low') {
     return (
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={1.1} luminanceThreshold={0.7} luminanceSmoothing={0.2} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <Bloom mipmapBlur intensity={1.0} luminanceThreshold={0.75} luminanceSmoothing={0.2} />
+        <ToneMapping mode={ToneMappingMode.AGX} />
         <Vignette offset={0.25} darkness={0.8} />
       </EffectComposer>
     );
   }
   return (
     <EffectComposer multisampling={0}>
-      <N8AO aoRadius={2.5} intensity={2.2} distanceFalloff={1} quality={quality === 'high' ? 'medium' : 'performance'} halfRes />
-      {quality === 'high' ? <DepthOfField target={[0, 14, MAST_Z]} focalLength={0.12} bokehScale={1.6} height={480} /> : <></>}
-      <Bloom mipmapBlur intensity={1.25} luminanceThreshold={0.72} luminanceSmoothing={0.25} radius={0.8} />
-      <ChromaticAberration offset={new THREE.Vector2(0.0006, 0.0004)} radialModulation modulationOffset={0.4} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.16} />
-      <Vignette offset={0.22} darkness={0.85} />
+      <N8AO aoRadius={2} intensity={2.5} distanceFalloff={1} quality={quality === 'high' ? 'medium' : 'performance'} halfRes />
+      {quality === 'high' ? <DepthOfField target={[0, 14, MAST_Z]} focalLength={0.16} bokehScale={0.9} height={480} /> : <></>}
+      <Bloom mipmapBlur intensity={1.1} luminanceThreshold={0.8} luminanceSmoothing={0.25} radius={0.78} />
+      <ChromaticAberration offset={new THREE.Vector2(0.0005, 0.0003)} radialModulation modulationOffset={0.45} />
+      <ToneMapping mode={ToneMappingMode.AGX} />
+      <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.14} />
+      <Vignette offset={0.22} darkness={0.82} />
     </EffectComposer>
   );
 }
@@ -111,209 +112,280 @@ function Rig() {
     const k = 1 - Math.exp(-dt * 1.6);
     const push = Math.sin(t * 0.05) * 4;
     const tx = (portrait ? 0.8 : 3.4) + pointer.x * 1.4 + Math.sin(t * 0.11) * 0.4;
-    const ty = (portrait ? 2.2 : 2.6) + pointer.y * 0.7 + Math.sin(t * 0.17) * 0.08;
+    const ty = (portrait ? 2.2 : 2.4) + pointer.y * 0.6 + Math.sin(t * 0.17) * 0.08;
     const tz = (portrait ? 30 : 24) - push;
     camera.position.x += (tx - camera.position.x) * k;
     camera.position.y += (ty - camera.position.y) * k;
     camera.position.z += (tz - camera.position.z) * k;
-    look.set(portrait ? 0 : -3, portrait ? 8 : 12.5, MAST_Z);
+    look.set(portrait ? 0 : -3, portrait ? 8 : 12, MAST_Z);
     camera.lookAt(look);
   });
   return null;
 }
 
+/* ---------------- texture helpers ---------------- */
+
+function pbr(maps: THREE.Texture[], rx: number, ry: number, srgbFirst = true) {
+  maps.forEach((t, i) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.anisotropy = 8;
+    t.colorSpace = i === 0 && srgbFirst ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.needsUpdate = true;
+  });
+}
+
 /* ---------------- road: real wet asphalt that mirrors the lights ---------------- */
 
-type Img = CanvasImageSource & { width: number; height: number };
-
-/** Puddles over the scanned asphalt roughness: dark = glossy, so the road mirrors in patches. */
-function puddleTexture(rough: Img) {
+function puddleTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const g = c.getContext('2d')!;
-  g.drawImage(rough, 0, 0, 512, 512);
-  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillStyle = '#9a9a9a';
   g.fillRect(0, 0, 512, 512);
-  let s = 7;
-  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  for (let i = 0; i < 220; i++) {
-    const x = rnd() * 512, y = rnd() * 512, r = 8 + rnd() * 60;
+  for (let i = 0; i < 160; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 10 + Math.random() * 70;
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, 'rgba(0,0,0,0.85)');
+    gr.addColorStop(0, 'rgba(0,0,0,0.9)');
+    gr.addColorStop(0.6, 'rgba(0,0,0,0.5)');
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr;
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(x, y); g.scale(1, 0.4 + Math.random()); g.translate(-x, -y);
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.restore();
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(3, 30);
+  t.repeat.set(2, 9);
   return t;
 }
 
-/** Lane paint laid over the scanned asphalt colour; one tile spans 140/6 m of road. */
-function markingsTexture(asphalt: Img) {
+/** Paint only: lane dashes, double yellow centre line, zebra crossings each side of the plaza. */
+function markingsTexture() {
   const c = document.createElement('canvas');
-  c.width = 512; c.height = 2048;
+  c.width = 256; c.height = 4096;
   const g = c.getContext('2d')!;
-  // 14 m wide road, ~1.7 m per asphalt tile across, so 8 tiles across, 14 down.
-  for (let x = 0; x < 8; x++) for (let y = 0; y < 14; y++) g.drawImage(asphalt, x * 64, y * (2048 / 14), 64, 2048 / 14);
-  g.fillStyle = 'rgba(10,12,16,0.55)';
-  g.fillRect(0, 0, 512, 2048);
-  g.globalAlpha = 0.85;
-  g.fillStyle = '#c9a24a';
-  g.fillRect(249, 0, 5, 2048); g.fillRect(259, 0, 5, 2048);
-  g.fillStyle = '#b4b9c0';
-  for (let y = 0; y < 2048; y += 128) { g.fillRect(124, y, 5, 68); g.fillRect(381, y, 5, 68); }
-  g.globalAlpha = 1;
+  g.clearRect(0, 0, 256, 4096);
+  const pxPerM = 4096 / 140;
+  const zToY = (z: number) => (z - (MAST_Z - 70)) * pxPerM; // plane runs z = -110..30
+  const xToX = (x: number) => (x + 7) * (256 / 14);
+  const plaza = [zToY(MAST_Z - 9.5), zToY(MAST_Z + 9.5)];
+  const skipPlaza = (y0: number, y1: number) => y1 > plaza[0] && y0 < plaza[1];
+  for (let y = 0; y < 4096; y += 8) {
+    const y1 = y + 8;
+    if (skipPlaza(y, y1)) continue;
+    g.fillStyle = 'rgba(214,170,74,0.9)';
+    g.fillRect(xToX(-0.12) - 1, y, 2.2, 8);
+    g.fillRect(xToX(0.12) - 1, y, 2.2, 8);
+  }
+  g.fillStyle = 'rgba(225,228,232,0.85)';
+  for (let z = -110; z < 30; z += 9) {
+    const y0 = zToY(z), y1 = zToY(z + 3);
+    if (skipPlaza(y0, y1)) continue;
+    for (const x of [-3.5, 3.5]) g.fillRect(xToX(x) - 1.2, y0, 2.6, y1 - y0);
+  }
+  for (const zc of [MAST_Z + 12, MAST_Z - 12]) {
+    for (let x = -6.2; x < 6.2; x += 1.1) g.fillRect(xToX(x), zToY(zc - 2), 0.55 * (256 / 14), 4 * pxPerM);
+    g.fillRect(xToX(-7), zToY(zc + (zc > MAST_Z ? 2.6 : -2.9)), 256, 0.35 * pxPerM);
+  }
+  // wear: knock random flecks out of the paint
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 26000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.8})`; g.fillRect(Math.random() * 256, Math.random() * 4096, 1.5, 1.5); }
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(1, 6);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
 }
 
-function usePBR(name: string, rx: number, ry: number) {
-  const [map, normalMap, roughnessMap] = useTexture([tex(`${name}_diff`), tex(`${name}_nor_gl`), tex(`${name}_rough`)]);
-  return useMemo(() => {
-    const out = [map, normalMap, roughnessMap].map((t) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(rx, ry); c.anisotropy = 8; c.needsUpdate = true; return c; });
-    out[0].colorSpace = THREE.SRGBColorSpace;
-    return { map: out[0], normalMap: out[1], roughnessMap: out[2] };
-  }, [map, normalMap, roughnessMap, rx, ry]);
-}
-
 function Road({ quality }: { quality: Quality }) {
-  const [diff, nor, rgh] = useTexture([tex('asphalt_02_diff'), tex('asphalt_02_nor_gl'), tex('asphalt_02_rough')]);
-  const map = useMemo(() => markingsTexture(diff.image as Img), [diff]);
-  const rough = useMemo(() => puddleTexture(rgh.image as Img), [rgh]);
-  const normal = useMemo(() => { const c = nor.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(8, 84); c.needsUpdate = true; return c; }, [nor]);
-  const walk = usePBR('concrete_pavement', 1.2, 56);
-  const plaza = usePBR('concrete_pavement', 6, 6);
+  const asphalt = useTexture([T + 'asphalt_02_diff.webp', T + 'asphalt_02_nor.webp', T + 'asphalt_02_rough.webp']);
+  const pave = useTexture([T + 'concrete_pavement_diff.webp', T + 'concrete_pavement_nor.webp', T + 'concrete_pavement_rough.webp']);
+  const puddles = useMemo(puddleTexture, []);
+  const paint = useMemo(markingsTexture, []);
+  useLayoutEffect(() => { pbr(asphalt, 3.5, 35); }, [asphalt]);
+  const walk = useMemo(() => {
+    const ts = pave.map((t) => t.clone());
+    pbr(ts, 1.5, 70);
+    return ts;
+  }, [pave]);
+  const plaza = useMemo(() => {
+    const ts = pave.map((t) => t.clone());
+    pbr(ts, 6, 6);
+    return ts;
+  }, [pave]);
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -40]}>
         <planeGeometry args={[14, 140]} />
         <MeshReflectorMaterial
-          map={map}
-          roughnessMap={rough}
-          normalMap={normal}
-          normalScale={new THREE.Vector2(0.35, 0.35)}
-          blur={[400, 120]}
+          map={asphalt[0]}
+          normalMap={asphalt[1]}
+          normalScale={new THREE.Vector2(0.6, 0.6)}
+          roughnessMap={puddles}
+          distortionMap={asphalt[2]}
+          distortion={0.25}
+          blur={[300, 80]}
           resolution={quality === 'high' ? 1024 : 512}
-          mixBlur={6}
-          mixStrength={24}
-          mixContrast={1.2}
-          roughness={0.8}
-          depthScale={1.1}
-          minDepthThreshold={0.4}
+          mixBlur={4}
+          mixStrength={16}
+          mixContrast={1.1}
+          roughness={0.55}
+          depthScale={0.9}
+          minDepthThreshold={0.35}
           maxDepthThreshold={1.3}
-          color="#9a9ea6"
-          metalness={0.6}
-          mirror={0.85}
+          color="#8f949c"
+          metalness={0.55}
+          mirror={0.75}
+          envMapIntensity={0.7}
         />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -40]}>
+        <planeGeometry args={[14, 140]} />
+        <meshStandardMaterial map={paint} transparent roughness={0.45} metalness={0} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
       </mesh>
       {[-1, 1].map((s) => (
         <group key={s}>
-          <mesh position={[s * 8.5, 0.09, -40]}>
-            <boxGeometry args={[3, 0.18, 140]} />
-            <meshStandardMaterial {...walk} color="#8d9096" roughness={0.9} metalness={0.05} envMapIntensity={0.7} />
+          {/* sidewalk slab */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[s * 8.6, 0.16, -40]}>
+            <planeGeometry args={[3.2, 140]} />
+            <meshStandardMaterial map={walk[0]} normalMap={walk[1]} roughnessMap={walk[2]} roughness={0.85} color="#b9b4ac" envMapIntensity={0.7} />
           </mesh>
-          <mesh position={[s * 7.05, 0.1, -40]}>
-            <boxGeometry args={[0.12, 0.2, 140]} />
-            <meshStandardMaterial color="#585c63" roughness={0.6} />
+          {/* granite kerb */}
+          <mesh position={[s * 7.06, 0.08, -40]}>
+            <boxGeometry args={[0.16, 0.18, 140]} />
+            <meshStandardMaterial color="#6a6c70" roughness={0.45} metalness={0.1} />
           </mesh>
         </group>
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, MAST_Z]}>
-        <circleGeometry args={[9, 64]} />
-        <meshStandardMaterial {...plaza} color="#6d7077" roughness={0.6} metalness={0.2} envMapIntensity={0.9} />
-      </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, MAST_Z]}>
-        <ringGeometry args={[8.7, 9, 96]} />
-        <meshStandardMaterial color="#3a3e45" roughness={0.5} />
+        <circleGeometry args={[9, 72]} />
+        <meshStandardMaterial map={plaza[0]} normalMap={plaza[1]} roughnessMap={plaza[2]} color="#8e8a84" roughness={0.6} envMapIntensity={0.9} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, MAST_Z]}>
+        <ringGeometry args={[8.75, 9, 96]} />
+        <meshStandardMaterial color="#4a4d52" roughness={0.5} />
       </mesh>
     </group>
   );
 }
 
-/* ---------------- buildings: facades with real window grids ---------------- */
+/* ---------------- buildings: real facade materials with lit window grids ---------------- */
 
-function facade(seed: number, warm: number, skin: Img) {
+const BAY = 1.5;
+const FLOOR = 3.1;
+const UNIT_BAYS = 4;
+const UNIT_FLOORS = 4;
+const LIT_BAYS = 16;
+const LIT_FLOORS = 40;
+
+type Kind = { wall: string; tint: string; win: [number, number, number, number]; mullions: number; glassy: boolean };
+// win = [x0, y0, w, h] of the opening inside one bay/floor cell (fractions)
+const KINDS: Kind[] = [
+  { wall: 'concrete_tile_facade', tint: '#8a8682', win: [0.08, 0.22, 0.84, 0.56], mullions: 2, glassy: false },
+  { wall: 'rectangular_facade_tiles', tint: '#7a746c', win: [0.18, 0.18, 0.64, 0.62], mullions: 1, glassy: false },
+  { wall: 'concrete_panels', tint: '#968e84', win: [0.14, 0.26, 0.72, 0.5], mullions: 2, glassy: false },
+  { wall: 'concrete_tile_facade', tint: '#55585e', win: [0.03, 0.08, 0.94, 0.84], mullions: 3, glassy: true },
+];
+
+function useFacades() {
+  const files = KINDS.map((k) => [T + `${k.wall}_diff.webp`, T + `${k.wall}_nor.webp`]).flat();
+  const tex = useTexture(files);
+  return useMemo(() => KINDS.map((k, i) => buildFacade(k, tex[i * 2].image as CanvasImageSource, tex[i * 2 + 1].image as CanvasImageSource, 101 + i * 37)), [tex]);
+}
+
+/** One repeat unit (4 bays x 4 floors) of base colour, normal and roughness, plus a large lit-window map. */
+function buildFacade(k: Kind, diff: CanvasImageSource, nor: CanvasImageSource, seed: number) {
   let s = seed;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  const W = 256, H = 512;
-  const cols = 6 + Math.floor(rnd() * 4);
-  const rows = 14 + Math.floor(rnd() * 10);
-  const base = document.createElement('canvas'); base.width = W; base.height = H;
-  const emi = document.createElement('canvas'); emi.width = W; emi.height = H;
-  const rgh = document.createElement('canvas'); rgh.width = W; rgh.height = H;
-  const b = base.getContext('2d')!, e = emi.getContext('2d')!, r = rgh.getContext('2d')!;
-  const tone = 30 + rnd() * 35;
-  const cw = W / cols, rh = H / rows;
-  // Scanned concrete facade tiles, one tile per window bay, tinted per tower.
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) b.drawImage(skin, x * cw, y * rh, cw, rh);
-  b.fillStyle = `rgba(${tone * 0.4},${tone * 0.38},${tone * 0.35},0.62)`; b.fillRect(0, 0, W, H);
-  e.fillStyle = '#000'; e.fillRect(0, 0, W, H);
-  r.fillStyle = '#c8c8c8'; r.fillRect(0, 0, W, H);
-  for (let y = 0; y < rows; y++) {
-    const floorOn = rnd() < 0.42; // offices: whole floors on or off together
-    for (let x = 0; x < cols; x++) {
-      const px = x * cw + cw * 0.14, py = y * rh + rh * 0.18, pw = cw * 0.72, ph = rh * 0.62;
-      b.fillStyle = '#0b0d11'; b.fillRect(px, py, pw, ph);
-      b.fillStyle = `rgb(${tone + 22},${tone + 20},${tone + 18})`; b.fillRect(px, py + ph, pw, 2);
-      r.fillStyle = '#141414'; r.fillRect(px, py, pw, ph);
-      const on = floorOn ? rnd() < 0.8 : rnd() < 0.1;
-      if (on) {
-        const warmW = rnd() < warm;
-        const g = e.createLinearGradient(px, py, px, py + ph);
-        const c1 = warmW ? [255, 206, 140] : [170, 205, 255];
-        const k = 0.45 + rnd() * 0.55;
-        g.addColorStop(0, `rgba(${c1[0]},${c1[1]},${c1[2]},${k})`);
-        g.addColorStop(1, `rgba(${c1[0] * 0.7},${c1[1] * 0.6},${c1[2] * 0.5},${k * 0.55})`);
-        e.fillStyle = g; e.fillRect(px, py, pw, ph);
-        if (rnd() < 0.35) { e.fillStyle = 'rgba(0,0,0,0.55)'; e.fillRect(px, py, pw, ph * (0.2 + rnd() * 0.6)); }
-        if (rnd() < 0.06) { e.fillStyle = 'rgba(0,0,0,0.7)'; e.fillRect(px + pw * 0.4, py + ph * 0.35, pw * 0.16, ph * 0.65); }
+  const W = 512, H = Math.round((512 * UNIT_FLOORS * FLOOR) / (UNIT_BAYS * BAY));
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')!] as const; };
+  const [bc, b] = mk(), [nc, n] = mk(), [rc, r] = mk();
+  const tile = W / 2; // one texture tile ~3 m
+  for (let y = 0; y < H; y += tile) for (let x = 0; x < W; x += tile) { b.drawImage(diff, x, y, tile, tile); n.drawImage(nor, x, y, tile, tile); }
+  b.globalCompositeOperation = 'multiply'; b.fillStyle = k.tint; b.fillRect(0, 0, W, H); b.globalCompositeOperation = 'source-over';
+  r.fillStyle = '#d8d8d8'; r.fillRect(0, 0, W, H);
+  const cw = W / UNIT_BAYS, ch = H / UNIT_FLOORS;
+  const [wx, wy, ww, wh] = k.win;
+  for (let fy = 0; fy < UNIT_FLOORS; fy++) {
+    for (let fx = 0; fx < UNIT_BAYS; fx++) {
+      const x = fx * cw + wx * cw, y = fy * ch + wy * ch, w = ww * cw, h = wh * ch;
+      // reveal shadow, frame, glass
+      b.fillStyle = 'rgba(0,0,0,0.55)'; b.fillRect(x - 3, y - 3, w + 6, h + 6);
+      b.fillStyle = '#26282c'; b.fillRect(x, y, w, h);
+      b.fillStyle = '#0a0c10'; b.fillRect(x + 3, y + 3, w - 6, h - 6);
+      // normal map: flat glass, bevelled frame edges
+      n.fillStyle = 'rgb(128,128,255)'; n.fillRect(x, y, w, h);
+      n.fillStyle = 'rgb(70,128,230)'; n.fillRect(x - 3, y, 3, h);
+      n.fillStyle = 'rgb(186,128,230)'; n.fillRect(x + w, y, 3, h);
+      n.fillStyle = 'rgb(128,186,230)'; n.fillRect(x, y - 3, w, 3);
+      n.fillStyle = 'rgb(128,70,230)'; n.fillRect(x, y + h, w, 3);
+      r.fillStyle = '#7a7a7a'; r.fillRect(x, y, w, h);
+      r.fillStyle = '#101010'; r.fillRect(x + 3, y + 3, w - 6, h - 6);
+      for (let m = 1; m <= k.mullions; m++) {
+        const mx = x + (w * m) / (k.mullions + 1);
+        b.fillStyle = '#2b2d31'; b.fillRect(mx - 1.5, y, 3, h);
+        r.fillStyle = '#7a7a7a'; r.fillRect(mx - 1.5, y, 3, h);
       }
+      if (k.glassy) { b.fillStyle = '#2b2d31'; b.fillRect(x, y + h * 0.66, w, 3); }
+    }
+    if (k.glassy) { b.fillStyle = '#303237'; b.fillRect(0, fy * ch, W, ch * 0.08); }
+  }
+  // lit windows: whole office floors tend to switch together
+  const LW = 16 * LIT_BAYS, LH = 16 * LIT_FLOORS;
+  const ec = document.createElement('canvas'); ec.width = LW; ec.height = LH;
+  const e = ec.getContext('2d')!;
+  e.fillStyle = '#000'; e.fillRect(0, 0, LW, LH);
+  const lw = LW / LIT_BAYS, lh = LH / LIT_FLOORS;
+  for (let fy = 0; fy < LIT_FLOORS; fy++) {
+    const floorOn = rnd() < 0.38;
+    const warmFloor = rnd() < 0.6;
+    for (let fx = 0; fx < LIT_BAYS; fx++) {
+      if (!(floorOn ? rnd() < 0.85 : rnd() < 0.07)) continue;
+      const x = fx * lw + wx * lw + 1, y = fy * lh + wy * lh + 1, w = ww * lw - 2, h = wh * lh - 2;
+      const warm = floorOn ? warmFloor : rnd() < 0.7;
+      const c1 = warm ? [255, 196, 128] : [196, 222, 255];
+      const kk = 0.35 + rnd() * 0.65;
+      const g = e.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, `rgba(${c1[0]},${c1[1]},${c1[2]},${kk})`);
+      g.addColorStop(1, `rgba(${c1[0] * 0.6},${c1[1] * 0.5},${c1[2] * 0.4},${kk * 0.5})`);
+      e.fillStyle = g; e.fillRect(x, y, w, h);
+      if (rnd() < 0.4) { e.fillStyle = 'rgba(0,0,0,0.6)'; e.fillRect(x, y, w, h * (0.15 + rnd() * 0.5)); }
+      if (rnd() < 0.08) { e.fillStyle = 'rgba(0,0,0,0.75)'; e.fillRect(x + w * (0.2 + rnd() * 0.5), y + h * 0.4, w * 0.12, h * 0.6); }
     }
   }
-  const mk = (cv: HTMLCanvasElement, srgb: boolean) => {
-    const t = new THREE.CanvasTexture(cv);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
+  const tx = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
     return t;
   };
-  return { map: mk(base, true), emissiveMap: mk(emi, true), roughnessMap: mk(rgh, false), rows, cols };
+  return { map: tx(bc, true), normalMap: tx(nc, false), roughnessMap: tx(rc, false), emissiveMap: tx(ec, true), glassy: k.glassy };
 }
 
 type B = { x: number; z: number; w: number; d: number; h: number; style: number };
 
 function Buildings() {
-  const [skin, skinN] = useTexture([tex('concrete_tile_facade_diff'), tex('concrete_tile_facade_nor_gl')]);
-  const styles = useMemo(() => Array.from({ length: 6 }, (_, i) => ({ ...facade(11 + i * 97, i % 3 === 0 ? 0.35 : 0.85, skin.image as Img), normalMap: skinN })), [skin, skinN]);
+  const styles = useFacades();
   const blocks = useMemo(() => {
     const out: B[] = [];
     let s = 3;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     for (const side of [-1, 1]) {
       let z = 14;
-      while (z > -110) {
+      while (z > -118) {
         const d = 7 + rnd() * 9;
         const near = Math.abs(z - d / 2 - MAST_Z) < 12; // open the plaza
         if (!near) {
           const w = 8 + rnd() * 8;
-          const h = 10 + rnd() * 34 + (z < -50 ? 18 * rnd() : 0);
-          out.push({ x: side * (10 + w / 2), z: z - d / 2, w, d, h, style: Math.floor(rnd() * 6) });
+          const h = 12 + rnd() * 34 + (z < -50 ? 20 * rnd() : 0);
+          out.push({ x: side * (10.2 + w / 2), z: z - d / 2, w, d, h, style: Math.floor(rnd() * KINDS.length) });
         }
-        z -= d + 0.6;
+        z -= d + 0.4;
       }
     }
-    for (let i = 0; i < 14; i++) {
-      const w = 7 + rnd() * 9;
-      const x = -50 + i * 8 + rnd() * 3;
-      const z = -78 - rnd() * 20, d = 8 + rnd() * 6, h = 24 + rnd() * 50, style = Math.floor(rnd() * 6);
-      // keep the end of the avenue open so the Bund skyline in the HDRI shows through
-      if (Math.abs(x) - w / 2 < 9) continue;
-      out.push({ x, z, w, d, h, style });
+    // a few tall towers set back on each side; the gap at the end stays open to the real skyline
+    for (const [x, z, h] of [[-34, -70, 74], [-26, -96, 58], [30, -84, 88], [40, -60, 52], [-46, -40, 64], [48, -30, 70]] as const) {
+      out.push({ x, z, w: 12, d: 12, h, style: 3 });
     }
     return out;
   }, []);
@@ -326,53 +398,56 @@ function Buildings() {
   );
 }
 
-function Building({ b, tex, seed }: { b: B; tex: ReturnType<typeof facade> & { normalMap: THREE.Texture }; seed: number }) {
-  // Map the facade so windows keep a believable size on any block.
+function Building({ b, tex, seed }: { b: B; tex: ReturnType<typeof buildFacade>; seed: number }) {
+  const r = (n: number) => { const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
   const mats = useMemo(() => {
-    const floorH = 2.9;
-    const bayW = 1.5;
-    const mk = (u: number, v: number) => {
-      const set = (t: THREE.Texture) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(u, v); c.needsUpdate = true; return c; };
+    const mk = (faceW: number) => {
+      const set = (t: THREE.Texture, u: number, v: number, ox = 0, oy = 0) => { const c = t.clone(); c.repeat.set(u, v); c.offset.set(ox, oy); c.needsUpdate = true; return c; };
+      const u = faceW / (UNIT_BAYS * BAY), v = b.h / (UNIT_FLOORS * FLOOR);
       return new THREE.MeshStandardMaterial({
-        map: set(tex.map),
-        emissiveMap: set(tex.emissiveMap),
-        roughnessMap: set(tex.roughnessMap),
-        normalMap: (() => { const n = set(tex.normalMap); n.repeat.set(u * tex.cols, v * tex.rows); return n; })(),
-        normalScale: new THREE.Vector2(0.6, 0.6),
+        map: set(tex.map, u, v),
+        normalMap: set(tex.normalMap, u, v),
+        roughnessMap: set(tex.roughnessMap, u, v),
+        emissiveMap: set(tex.emissiveMap, faceW / (LIT_BAYS * BAY), b.h / (LIT_FLOORS * FLOOR), r(9), r(10)),
         emissive: new THREE.Color('#ffffff'),
-        emissiveIntensity: 1.6,
-        metalness: 0.35,
+        emissiveIntensity: 1.5,
+        metalness: tex.glassy ? 0.4 : 0.05,
         roughness: 1,
-        envMapIntensity: 0.9,
+        envMapIntensity: tex.glassy ? 1.5 : 0.8,
       });
     };
-    const v = b.h / (floorH * tex.rows);
-    const side = mk(b.d / (bayW * tex.cols), v);
-    const front = mk(b.w / (bayW * tex.cols), v);
-    const roof = new THREE.MeshStandardMaterial({ color: '#16181c', roughness: 0.9 });
+    const side = mk(b.d);
+    const front = mk(b.w);
+    const roof = new THREE.MeshStandardMaterial({ color: '#1a1c20', roughness: 0.9 });
     return [side, side, roof, roof, front, front];
-  }, [b, tex]);
-  const r = (n: number) => { const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+  }, [b, tex, seed]);
   return (
     <group position={[b.x, 0, b.z]}>
       <mesh position={[0, b.h / 2, 0]} material={mats}>
         <boxGeometry args={[b.w, b.h, b.d]} />
       </mesh>
-      <mesh position={[0, b.h + 0.15, 0]}>
-        <boxGeometry args={[b.w + 0.4, 0.3, b.d + 0.4]} />
-        <meshStandardMaterial color="#2a2d33" roughness={0.7} />
+      {/* parapet and cornice */}
+      <mesh position={[0, b.h + 0.35, 0]}>
+        <boxGeometry args={[b.w + 0.3, 0.7, b.d + 0.3]} />
+        <meshStandardMaterial color="#3a3b3e" roughness={0.75} />
       </mesh>
-      <mesh position={[0, 1.6, 0]}>
-        <boxGeometry args={[b.w + 0.05, 3.2, b.d + 0.05]} />
-        <meshStandardMaterial color="#0d0f12" emissive={r(1) > 0.5 ? '#ffb46b' : '#8fd0ff'} emissiveIntensity={r(2) > 0.55 ? 0.35 : 0.04} roughness={0.2} metalness={0.6} />
+      {/* shopfront band at street level */}
+      <mesh position={[0, 2, 0]}>
+        <boxGeometry args={[b.w + 0.08, 4, b.d + 0.08]} />
+        <meshStandardMaterial color="#0c0e11" emissive={r(1) > 0.5 ? '#ffb46b' : '#9fd6ff'} emissiveIntensity={r(2) > 0.5 ? 0.5 : 0.06} roughness={0.18} metalness={0.1} envMapIntensity={0.45} />
       </mesh>
-      <mesh position={[(r(3) - 0.5) * b.w * 0.4, b.h + 1.1, (r(4) - 0.5) * b.d * 0.4]}>
+      <mesh position={[0, 4.1, 0]}>
+        <boxGeometry args={[b.w + 0.5, 0.22, b.d + 0.5]} />
+        <meshStandardMaterial color="#2a2b2e" roughness={0.6} metalness={0.3} />
+      </mesh>
+      {/* rooftop plant */}
+      <mesh position={[(r(3) - 0.5) * b.w * 0.4, b.h + 1.3, (r(4) - 0.5) * b.d * 0.4]}>
         <boxGeometry args={[b.w * 0.35, 2, b.d * 0.35]} />
-        <meshStandardMaterial color="#22252b" roughness={0.8} />
+        <meshStandardMaterial color="#2a2c31" roughness={0.8} metalness={0.3} />
       </mesh>
       {r(5) > 0.5 && (
-        <mesh position={[(r(6) - 0.5) * b.w * 0.5, b.h + 1.2, (r(7) - 0.5) * b.d * 0.5]}>
-          <cylinderGeometry args={[0.8, 0.8, 2.2, 14]} />
+        <mesh position={[(r(6) - 0.5) * b.w * 0.5, b.h + 1.4, (r(7) - 0.5) * b.d * 0.5]}>
+          <cylinderGeometry args={[0.8, 0.8, 2.2, 16]} />
           <meshStandardMaterial color="#3a3229" roughness={0.85} />
         </mesh>
       )}
@@ -403,214 +478,333 @@ function AviationLight({ position, phase }: { position: [number, number, number]
   );
 }
 
-/* ---------------- streetlights: each is a phone on the network ---------------- */
+/* ---------------- GLB helper: every mesh of a model, baked to its node transform ---------------- */
 
-const LAMPS: { x: number; z: number; d: number }[] = (() => {
-  const out: { x: number; z: number; d: number }[] = [];
-  for (let z = 12; z > -100; z -= 9) {
-    if (Math.abs(z - MAST_Z) < 8) continue;
-    for (const s of [-1, 1]) out.push({ x: s * 7.6, z: z + (s > 0 ? 4.5 : 0), d: Math.abs(z - MAST_Z) });
-  }
-  return out;
-})();
+type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; name: string };
 
-/** Meshes of a GLB with their node transforms baked in, so they can be instanced. */
-function useParts(name: (typeof MODELS)[number], only?: (n: string) => boolean) {
-  const { scene } = useGLTF(glb(name), DRACO);
+function useParts(url: string, filter?: (name: string) => boolean): Part[] {
+  const { scene } = useGLTF(url, DRACO);
   return useMemo(() => {
     scene.updateMatrixWorld(true);
-    const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; glass: boolean }[] = [];
+    const out: Part[] = [];
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
-      let top: THREE.Object3D = m;
-      while (top.parent && top.parent !== scene) top = top.parent;
-      if (only && !only(top.name)) return;
-      const material = m.material as THREE.Material;
-      parts.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld), material, glass: /glass/i.test(material.name) });
+      if (filter && !filter(m.name + '/' + (m.parent?.name ?? ''))) return;
+      const g = m.geometry.clone();
+      g.applyMatrix4(m.matrixWorld);
+      out.push({ geometry: g, material: m.material as THREE.Material, name: (m.material as THREE.Material).name || m.name });
     });
-    return parts;
-  }, [scene, only]);
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene]);
 }
 
-/** Static instanced copies of a GLB's parts; glass parts are skipped when `noGlass`. */
-function Instances({ parts, mats, noGlass }: { parts: ReturnType<typeof useParts>; mats: THREE.Matrix4[]; noGlass?: boolean }) {
+function Instanced({ parts, matrices, override }: { parts: Part[]; matrices: THREE.Matrix4[]; override?: (p: Part) => THREE.Material | undefined }) {
   return (
     <>
-      {parts.filter((p) => !(noGlass && p.glass)).map((p, i) => (
-        <instancedMesh
-          key={i}
-          args={[p.geometry, p.material, mats.length]}
-          ref={(im) => { if (!im) return; mats.forEach((m, k) => im.setMatrixAt(k, m)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }}
-        />
+      {parts.map((p, i) => (
+        <InstancedPart key={i} geometry={p.geometry} material={override?.(p) ?? p.material} matrices={matrices} />
       ))}
     </>
   );
 }
 
-const mat4 = (x: number, y: number, z: number, ry: number, s: number) =>
+function InstancedPart({ geometry, material, matrices }: { geometry: THREE.BufferGeometry; material: THREE.Material; matrices: THREE.Matrix4[] }) {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  useLayoutEffect(() => {
+    matrices.forEach((m, i) => ref.current.setMatrixAt(i, m));
+    ref.current.instanceMatrix.needsUpdate = true;
+    ref.current.computeBoundingSphere();
+  }, [matrices]);
+  return <instancedMesh ref={ref} args={[geometry, material, matrices.length]} />;
+}
+
+const place = (x: number, y: number, z: number, ry = 0, s = 1) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s));
 
-const LAMP_S = 1.95; // Poly Haven street_lamp_01 is 3.9 m; scale to a 7.5 m avenue lamp
-const LAMP_HEAD = 3.33 * LAMP_S;
+/* ---------------- streetlights: each lantern is a phone on the network ---------------- */
 
-/** Victorian lanterns from Poly Haven (street_lamp_01); their glass carries the disclosure wave. */
-function Streetlights({ story }: { story: Story }) {
-  const parts = useParts('street_lamp_01');
-  const glass = parts.find((p) => p.glass)!;
-  const lampMats = useMemo(() => LAMPS.map((l, i) => mat4(l.x, 0, l.z, i * 1.3, LAMP_S)), []);
-  const panes = useRef<THREE.InstancedMesh>(null!);
+const LAMP_SCALE = 1.45;
+const LAMPS: { x: number; z: number; d: number }[] = (() => {
+  const out: { x: number; z: number; d: number }[] = [];
+  for (let z = 12; z > -104; z -= 9) {
+    if (Math.abs(z - MAST_Z) < 8) continue;
+    for (const s of [-1, 1]) out.push({ x: s * 7.55, z: z + (s > 0 ? 4.5 : 0), d: Math.abs(z - MAST_Z) });
+  }
+  return out;
+})();
+
+function Streetlights({ story, quality }: { story: Story; quality: Quality }) {
+  const parts = useParts(M + 'street_lamp_01.glb');
+  const bulbPart = parts.find((p) => /bulb/i.test(p.name));
+  const bulbY = useMemo(() => {
+    if (!bulbPart) return 3.5 * LAMP_SCALE;
+    bulbPart.geometry.computeBoundingBox();
+    const c = bulbPart.geometry.boundingBox!.getCenter(new THREE.Vector3());
+    return c.y * LAMP_SCALE;
+  }, [bulbPart]);
+  const matrices = useMemo(() => LAMPS.map((l) => place(l.x, 0.16, l.z, l.x > 0 ? Math.PI : 0, LAMP_SCALE)), []);
+  const bulbMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), []);
+  const shaftMat = useMemo(volumetricShaft, []);
   const bulbs = useRef<THREE.InstancedMesh>(null!);
+  const glows = useRef<THREE.InstancedMesh>(null!);
   const cones = useRef<THREE.InstancedMesh>(null!);
+  const lights = useRef<THREE.PointLight[]>([]);
+  const nLights = quality === 'high' ? 8 : quality === 'mid' ? 4 : 0;
+  const lit = useMemo(() => LAMPS.map((l, i) => ({ l, i })).filter(({ l }) => l.z > -6).slice(0, nLights), [nLights]);
   const col = useMemo(() => new THREE.Color(), []);
   const c2 = useMemo(() => new THREE.Color(), []);
   const m = useMemo(() => new THREE.Object3D(), []);
-  const placed = useRef(false);
+  useLayoutEffect(() => {
+    LAMPS.forEach((l, i) => {
+      if (bulbs.current) bulbs.current.setMatrixAt(i, matrices[i]);
+      m.position.set(l.x, bulbY, l.z); m.scale.setScalar(1); m.rotation.set(0, 0, 0); m.updateMatrix();
+      glows.current.setMatrixAt(i, m.matrix);
+      m.position.set(l.x, bulbY / 2, l.z); m.updateMatrix();
+      cones.current.setMatrixAt(i, m.matrix);
+    });
+    if (bulbs.current) bulbs.current.instanceMatrix.needsUpdate = true;
+    glows.current.instanceMatrix.needsUpdate = true;
+    cones.current.instanceMatrix.needsUpdate = true;
+  }, [matrices, bulbY, m]);
+  const colors = useMemo(() => LAMPS.map(() => new THREE.Color()), []);
   useFrame(({ clock }) => {
     const since = story.sinceRelease;
     const phase = story.phase;
     const life = story.life;
     const front = since * WAVE_SPEED;
     LAMPS.forEach((l, i) => {
-      if (!placed.current) {
-        panes.current.setMatrixAt(i, lampMats[i]);
-        m.position.set(l.x, LAMP_HEAD, l.z); m.scale.setScalar(1); m.updateMatrix();
-        bulbs.current.setMatrixAt(i, m.matrix);
-        m.position.set(l.x, LAMP_HEAD - 3.45, l.z); m.updateMatrix();
-        cones.current.setMatrixAt(i, m.matrix);
-      }
       let intensity: number;
       if (phase === 'live' && front >= l.d) {
         const crest = Math.max(0, 1 - (front - l.d) / 6);
-        col.copy(AMBER).lerp(EMBERC, (1 - life) * 0.7).multiplyScalar(2.2 + crest * 7 + life * 1.5);
+        col.copy(AMBER).lerp(EMBERC, (1 - life) * 0.7).multiplyScalar(2.4 + crest * 7 + life * 1.5);
         intensity = 0.5 + crest * 0.6 + life * 0.25;
       } else if (phase === 'erased') {
         const flick = Math.sin(clock.elapsedTime * 13 + l.d) > 0.92 ? 0.4 : 1;
-        col.copy(LAMP).multiplyScalar(1.4 * flick);
+        col.copy(LAMP).multiplyScalar(1.6 * flick);
         intensity = 0.18 * flick;
       } else {
-        col.copy(LAMP).multiplyScalar(1.6);
+        col.copy(LAMP).multiplyScalar(1.8);
         intensity = 0.2;
       }
-      panes.current.setColorAt(i, c2.copy(col).multiplyScalar(0.35));
-      bulbs.current.setColorAt(i, col);
-      cones.current.setColorAt(i, c2.copy(col).multiplyScalar(intensity * 0.028));
+      colors[i].copy(col);
+      if (bulbs.current) bulbs.current.setColorAt(i, col);
+      glows.current.setColorAt(i, c2.copy(col).multiplyScalar(0.16));
+      cones.current.setColorAt(i, c2.copy(col).multiplyScalar(intensity * 0.02));
     });
-    if (!placed.current) {
-      placed.current = true;
-      for (const im of [panes.current, bulbs.current, cones.current]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
-    }
-    for (const im of [panes.current, bulbs.current, cones.current]) if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    lit.forEach(({ i }, k) => {
+      const pl = lights.current[k];
+      if (!pl) return;
+      pl.color.copy(colors[i]).multiplyScalar(1 / Math.max(colors[i].r, 0.001));
+      pl.intensity = 9 + colors[i].r * 3;
+    });
+    if (bulbs.current?.instanceColor) bulbs.current.instanceColor.needsUpdate = true;
+    if (glows.current.instanceColor) glows.current.instanceColor.needsUpdate = true;
+    if (cones.current.instanceColor) cones.current.instanceColor.needsUpdate = true;
   });
   return (
     <group>
-      <Instances parts={parts} mats={lampMats} noGlass />
-      <instancedMesh ref={panes} args={[glass.geometry, undefined, LAMPS.length]}>
-        <meshBasicMaterial toneMapped={false} transparent opacity={0.92} />
+      <Instanced parts={parts.filter((p) => p !== bulbPart)} matrices={matrices} />
+      {bulbPart && <instancedMesh ref={bulbs} args={[bulbPart.geometry, bulbMat, LAMPS.length]} />}
+      {/* soft halo around each lantern */}
+      <instancedMesh ref={glows} args={[undefined, undefined, LAMPS.length]} frustumCulled={false}>
+        <sphereGeometry args={[0.34, 16, 12]} />
+        <meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={bulbs} args={[undefined, undefined, LAMPS.length]}>
-        <sphereGeometry args={[0.13, 12, 8]} />
-        <meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
+      {/* light shaft through the rain */}
       <instancedMesh ref={cones} args={[undefined, undefined, LAMPS.length]} frustumCulled={false}>
-        <coneGeometry args={[2.3, 6.9, 24, 1, true]} />
-        <meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} toneMapped={false} />
+        <coneGeometry args={[2.3, bulbY, 32, 1, true]} />
+        <primitive object={shaftMat} attach="material" />
       </instancedMesh>
+      {lit.map(({ l }, k) => (
+        <pointLight
+          key={k}
+          ref={(el) => { if (el) lights.current[k] = el; }}
+          position={[l.x, bulbY, l.z]}
+          distance={14}
+          decay={1.6}
+          intensity={10}
+          color={LAMP}
+        />
+      ))}
     </group>
   );
 }
 
-/* ---------------- street furniture: wall lanterns, hydrants, the plaza cordon ---------------- */
+/** Soft light shaft: bright at the lantern, fading to the ground and towards the silhouette edges. */
+function volumetricShaft() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    vertexShader: `
+      varying float vH; varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        vH = uv.y;
+        vC = vec3(1.0);
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #endif
+        mat4 im = mat4(1.0);
+        #ifdef USE_INSTANCING
+          im = instanceMatrix;
+        #endif
+        vec4 mv = modelViewMatrix * im * vec4(position, 1.0);
+        vN = normalize(normalMatrix * mat3(im) * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying float vH; varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2);
+        float fall = pow(vH, 1.6);
+        gl_FragColor = vec4(vC * edge * fall * 1.6, 1.0);
+      }`,
+  });
+}
 
-const WALL_LAMPS = (() => {
-  const out: THREE.Matrix4[] = [];
-  for (let z = 8; z > -96; z -= 11) {
-    if (Math.abs(z - MAST_Z) < 15) continue;
-    for (const s of [-1, 1]) out.push(mat4(s * 10.02, 3.5, z - (s > 0 ? 5 : 0), s > 0 ? -Math.PI / 2 : Math.PI / 2, 1.5));
-  }
-  return out;
-})();
-const HYDRANTS = [mat4(7.55, 0.18, 7, 0.4, 1.05), mat4(-7.55, 0.18, -12, -0.6, 1.05), mat4(7.55, 0.18, -62, 2.2, 1.05), mat4(-7.55, 0.18, -79, 1, 1.05)];
-const BARRIERS = Array.from({ length: 12 }, (_, i) => {
-  const a = (i / 12) * Math.PI * 2 + Math.PI / 12;
-  return mat4(Math.cos(a) * 7.7, 0.02, MAST_Z + Math.sin(a) * 7.7, -a - Math.PI / 2, 1.15);
-});
-const isHydrant = (n: string) => n === 'fire_hydrant';
+/* ---------------- street furniture ---------------- */
 
 function Props() {
-  const wall = useParts('street_lamp_02');
-  const hydrant = useParts('fire_hydrant', isHydrant);
-  const barrier = useParts('concrete_road_barrier');
-  // the hydrant node sits 0.3 m off-origin in the source file
-  const hydrantMats = useMemo(() => HYDRANTS.map((h) => h.clone().multiply(new THREE.Matrix4().makeTranslation(0.3, 0, 0))), []);
-  const glassMat = useMemo(() => new THREE.MeshBasicMaterial({ color: LAMP.clone().multiplyScalar(2.4), toneMapped: false }), []);
-  const glass = wall.find((p) => p.glass)!;
+  const hydrant = useParts(M + 'fire_hydrant.glb', (n) => !/aged/i.test(n));
+  const barrier = useParts(M + 'concrete_road_barrier.glb');
+  const hydrantM = useMemo(() => [place(-8.2, 0.16, 6.5, 0.4, 1.1), place(8.3, 0.16, -16, 2.2, 1.1), place(-8.1, 0.16, -63, 1, 1.1)].map((mx) => mx.multiply(new THREE.Matrix4().makeTranslation(0.3, 0, 0))), []);
+  const barrierM = useMemo(() => {
+    // a security cordon around the mast plaza, with gaps on the avenue axis
+    const out: THREE.Matrix4[] = [];
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      if (Math.abs(Math.sin(a)) > 0.93) continue;
+      out.push(place(Math.cos(a) * 7.8, 0.03, MAST_Z + Math.sin(a) * 7.8, -a + Math.PI / 2, 1.5));
+    }
+    return out;
+  }, []);
   return (
-    <group>
-      <Instances parts={wall} mats={WALL_LAMPS} noGlass />
-      <instancedMesh
-        args={[glass.geometry, glassMat, WALL_LAMPS.length]}
-        ref={(im) => { if (!im) return; WALL_LAMPS.forEach((m, k) => im.setMatrixAt(k, m)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }}
-      />
-      <Instances parts={hydrant} mats={hydrantMats} />
-      <Instances parts={barrier} mats={BARRIERS} />
-    </group>
+    <>
+      <Instanced parts={hydrant} matrices={hydrantM} />
+      <Instanced parts={barrier} matrices={barrierM} />
+    </>
   );
 }
 
-MODELS.forEach((n) => useGLTF.preload(glb(n), DRACO));
+/* ---------------- traffic: sedans with head- and tail-lights ---------------- */
 
-/* ---------------- traffic: head- and tail-light streaks ---------------- */
+function carGeometry() {
+  const s = new THREE.Shape();
+  const P: [number, number][] = [
+    [-2.25, 0.32], [2.25, 0.32], [2.3, 0.62], [2.18, 0.8], [1.2, 0.92], [0.55, 1.38], [-0.85, 1.42], [-1.65, 1.0], [-2.25, 0.92],
+  ];
+  s.moveTo(P[0][0], P[0][1]);
+  P.slice(1).forEach(([x, y]) => s.lineTo(x, y));
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 1.55, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.1, bevelSegments: 4, curveSegments: 4 });
+  g.translate(0, 0, -0.775);
+  g.rotateY(Math.PI / 2); // length along -z/+z
+  g.computeVertexNormals();
+  return g;
+}
+
+function glassGeometry() {
+  const s = new THREE.Shape();
+  const P: [number, number][] = [[1.12, 0.95], [0.53, 1.33], [-0.82, 1.37], [-1.55, 1.0]];
+  s.moveTo(P[0][0], P[0][1]);
+  P.slice(1).forEach(([x, y]) => s.lineTo(x, y));
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 1.62, bevelEnabled: false });
+  g.translate(0, 0.02, -0.81);
+  g.rotateY(Math.PI / 2);
+  return g;
+}
+
+const PAINTS = ['#0d0f13', '#1a1d22', '#2a2e35', '#3b1012', '#11223a', '#c9c7c2', '#565a60'];
 
 function Traffic() {
-  const N = 26;
+  const N = 24;
   const bodies = useRef<THREE.InstancedMesh>(null!);
+  const glass = useRef<THREE.InstancedMesh>(null!);
+  const wheels = useRef<THREE.InstancedMesh>(null!);
   const lights = useRef<THREE.InstancedMesh>(null!);
+  const body = useMemo(carGeometry, []);
+  const win = useMemo(glassGeometry, []);
   const cars = useMemo(
     () => Array.from({ length: N }, (_, i) => {
       const lane = [-5.2, -1.9, 1.9, 5.2][i % 4];
-      return { lane, toward: lane < 0, z: 15 - Math.random() * 120, v: 7 + Math.random() * 6 };
+      return { lane, toward: lane < 0, z: 15 - Math.random() * 125, v: 7 + Math.random() * 6, paint: PAINTS[i % PAINTS.length] };
     }),
     [],
   );
   const m = useMemo(() => new THREE.Object3D(), []);
   const col = useMemo(() => new THREE.Color(), []);
+  useLayoutEffect(() => {
+    cars.forEach((c, i) => bodies.current.setColorAt(i, col.set(c.paint)));
+    if (bodies.current.instanceColor) bodies.current.instanceColor.needsUpdate = true;
+  }, [cars, col]);
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05);
     cars.forEach((c, i) => {
       c.z += (c.toward ? 1 : -1) * c.v * dt;
-      if (c.z > 18) c.z = -105;
-      if (c.z < -105) c.z = 18;
-      m.position.set(c.lane, 0.55, c.z);
+      if (c.z > 20) c.z = -110;
+      if (c.z < -110) c.z = 20;
+      const ry = c.toward ? 0 : Math.PI;
+      m.position.set(c.lane, 0, c.z);
+      m.rotation.set(0, ry, 0);
       m.scale.set(1, 1, 1);
       m.updateMatrix();
       bodies.current.setMatrixAt(i, m.matrix);
-      for (const s of [-1, 1]) {
-        m.position.set(c.lane + s * 0.68, 0.62, c.z + (c.toward ? 2.05 : -2.05));
-        m.scale.set(1, 1, c.toward ? 1 : 1.6);
+      glass.current.setMatrixAt(i, m.matrix);
+      let w = 0;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        m.position.set(c.lane + sx * 0.8, 0.34, c.z + sz * 1.45);
+        m.rotation.set(0, 0, Math.PI / 2);
         m.updateMatrix();
-        const j = i * 2 + (s > 0 ? 1 : 0);
+        wheels.current.setMatrixAt(i * 4 + w++, m.matrix);
+      }
+      // front pair (white) and rear pair (red) per car
+      for (const end of [1, -1]) for (const s of [-1, 1]) {
+        const front = end === 1;
+        const zz = c.z + (c.toward ? 1 : -1) * end * 2.33;
+        m.position.set(c.lane + s * 0.62, front ? 0.7 : 0.82, zz);
+        m.rotation.set(0, 0, 0);
+        m.scale.set(1, 1, 1);
+        m.updateMatrix();
+        const j = i * 4 + (end === 1 ? 0 : 2) + (s > 0 ? 1 : 0);
         lights.current.setMatrixAt(j, m.matrix);
-        lights.current.setColorAt(j, c.toward ? col.setRGB(6, 5.6, 4.8) : col.setRGB(4.5, 0.15, 0.1));
+        lights.current.setColorAt(j, front ? col.setRGB(7, 6.6, 5.6) : col.setRGB(5, 0.18, 0.12));
       }
     });
     bodies.current.instanceMatrix.needsUpdate = true;
+    glass.current.instanceMatrix.needsUpdate = true;
+    wheels.current.instanceMatrix.needsUpdate = true;
     lights.current.instanceMatrix.needsUpdate = true;
     if (lights.current.instanceColor) lights.current.instanceColor.needsUpdate = true;
   });
   return (
     <>
-      <instancedMesh ref={bodies} args={[undefined, undefined, N]}>
-        <boxGeometry args={[1.85, 1.0, 4.2]} />
-        <meshStandardMaterial color="#14171c" metalness={0.8} roughness={0.25} envMapIntensity={1.4} />
+      <instancedMesh ref={bodies} args={[body, undefined, N]} frustumCulled={false}>
+        <meshPhysicalMaterial metalness={0.6} roughness={0.32} clearcoat={1} clearcoatRoughness={0.06} envMapIntensity={1.6} />
       </instancedMesh>
-      <instancedMesh ref={lights} args={[undefined, undefined, N * 2]}>
-        <boxGeometry args={[0.32, 0.14, 0.12]} />
+      <instancedMesh ref={glass} args={[win, undefined, N]} frustumCulled={false}>
+        <meshPhysicalMaterial color="#050608" metalness={0.2} roughness={0.04} envMapIntensity={2} />
+      </instancedMesh>
+      <instancedMesh ref={wheels} args={[undefined, undefined, N * 4]} frustumCulled={false}>
+        <cylinderGeometry args={[0.34, 0.34, 0.24, 18]} />
+        <meshStandardMaterial color="#0b0b0c" roughness={0.8} />
+      </instancedMesh>
+      <instancedMesh ref={lights} args={[undefined, undefined, N * 4]} frustumCulled={false}>
+        <boxGeometry args={[0.36, 0.12, 0.08]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
     </>
   );
 }
+
+useGLTF.preload(M + 'street_lamp_01.glb', DRACO);
+useGLTF.preload(M + 'fire_hydrant.glb', DRACO);
+useGLTF.preload(M + 'concrete_road_barrier.glb', DRACO);
 
 /* ---------------- the siren mast ---------------- */
 
@@ -715,40 +909,23 @@ function Mast({ story }: { story: Story }) {
   );
 }
 
-const isFlood = (n: string) => n.startsWith('flood_lights_standing_double_c_');
-
-/** Poly Haven work floodlights on tripods wash the mast from below so it reads against the sky. */
+/** Floodlights in the plaza wash the mast from below so it reads against the sky. */
 function MastUplights() {
   const targets = useMemo(() => [0, 1, 2].map(() => new THREE.Object3D()), []);
-  const parts = useParts('flood_lights', isFlood);
-  const mats = useMemo(
-    () => [0, 1, 2].map((i) => {
-      const a = (i / 3) * Math.PI * 2 + 0.5;
-      // stand faces +z in the source; turn it toward the mast
-      return mat4(Math.cos(a) * 4.8, 0, Math.sin(a) * 4.8, Math.atan2(-Math.cos(a), -Math.sin(a)), 1.6);
-    }),
-    [],
-  );
-  const lit = useMemo(
-    () => parts.map((p) => {
-      const m = (p.material as THREE.MeshStandardMaterial).clone();
-      if (p.glass) { m.emissive = new THREE.Color('#fff1dc'); m.emissiveIntensity = 4; m.toneMapped = false; }
-      else if (m.emissiveMap) { m.emissive = new THREE.Color('#ffffff'); m.emissiveIntensity = 6; }
-      return { ...p, material: m };
-    }),
-    [parts],
-  );
   return (
     <>
-      <Instances parts={lit} mats={mats} />
       {[0, 1, 2].map((i) => {
         const a = (i / 3) * Math.PI * 2 + 0.5;
-        const p: [number, number, number] = [Math.cos(a) * 4.5, 0.6, Math.sin(a) * 4.5];
+        const p: [number, number, number] = [Math.cos(a) * 4.5, 0.3, Math.sin(a) * 4.5];
         targets[i].position.set(0, MAST_H * 0.8, 0);
         return (
           <group key={i}>
             <primitive object={targets[i]} />
-            <spotLight position={p} target={targets[i]} angle={0.32} penumbra={0.8} intensity={260} distance={40} decay={1.5} color={i === 0 ? '#ffd9a6' : '#cfe0ff'} />
+            <spotLight position={p} target={targets[i]} angle={0.32} penumbra={0.8} intensity={180} distance={40} decay={1.5} color={i === 0 ? '#ffd9a6' : '#cfe0ff'} />
+            <mesh position={p}>
+              <boxGeometry args={[0.6, 0.35, 0.6]} />
+              <meshStandardMaterial color="#202328" emissive="#fff1dc" emissiveIntensity={0.6} />
+            </mesh>
           </group>
         );
       })}
