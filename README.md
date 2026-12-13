@@ -64,6 +64,7 @@ A rival scans the QR code and gets an attack console on their phone (`?hl=attack
 | Forge | accepted | TAG FAIL |
 | Send early | accepted | NO KEY (release key not yet public) |
 | Stolen key | accepted | LATE KEY |
+| Fake quorum | | QUORUM FAIL, alert stays sealed |
 | Jam (60% loss for 8 s) | | alerts still land: ACK, retry, repair |
 
 Every EMBER-2 outcome has a unit test in `src/arena/arena.test.ts`. A rogue insider phone is evicted, and everyone else re-keys (`src/halflife/runtime/halflife.test.ts`).
@@ -86,6 +87,7 @@ Every EMBER-2 outcome has a unit test in `src/arena/arena.test.ts`. A rogue insi
 - 30-second voiced cut: [video/halflife-30s.mp4](video/halflife-30s.mp4). It's built in [Remotion](https://www.remotion.dev/) from `video/src/hl/`.
 - Pitch deck (19 slides, with speaker notes): [docs/halflife-pitch-deck.md](docs/halflife-pitch-deck.md)
 - Demo script and judge Q&A: [docs/halflife-demo-script.md](docs/halflife-demo-script.md)
+- Team briefing (PDF): [docs/HALF-LIFE-briefing.pdf](docs/HALF-LIFE-briefing.pdf)
 
 ## Run it
 
