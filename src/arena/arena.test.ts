@@ -4,7 +4,7 @@ import { equal, random } from '../halflife/core/bytes';
 import { MemoryBus } from '../halflife/net/bus';
 import { Hub } from '../halflife/runtime/hub';
 import { HLNode } from '../halflife/runtime/node';
-import { parse } from '../halflife/runtime/proto';
+import { cryptoInflight, parse } from '../halflife/runtime/proto';
 import { capture, early, forge, forgeQuorum, forgeV0, isQuorum, readBeacon, recoverV0, replay, stolen, tamper, type Capture, type Recon } from './attacks';
 import { Referee, type Judgment } from './referee';
 
@@ -18,7 +18,8 @@ let recon: Recon | null;
 let tape: Capture[];
 
 const settle = async () => {
-  for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0));
+  // Wait for real WebCrypto (ECDH) to finish: under CPU load it takes more than a few ticks.
+  for (let i = 0; i < 3 || (cryptoInflight.n > 0 && i < 5000); i++) await new Promise((r) => setTimeout(r, 0));
 };
 async function run(ms: number) {
   for (let i = 0; i < ms; i += 50) {
