@@ -94,3 +94,29 @@ export class SupabaseBus implements Bus {
     this.hs.clear();
   }
 }
+
+/**
+ * Lobby: every hub announces its room code on one shared topic, so a phone that opened
+ * the wrong room (typed link, stale QR, another hub tab) can see which rooms are live
+ * and jump there in one tap. Announcements carry only the 4-letter code.
+ */
+export function announceRoomSupabase(room: string): () => void {
+  const ch = sb().channel('hl-lobby');
+  const ping = () => void ch.httpSend('room', { room, t: Date.now() }).catch(() => {});
+  ping();
+  const id = setInterval(ping, 3000);
+  return () => {
+    clearInterval(id);
+    void sb().removeChannel(ch);
+  };
+}
+
+export function watchLobbySupabase(cb: (room: string) => void): () => void {
+  const ch = sb().channel('hl-lobby', { config: { broadcast: { self: false, ack: false } } });
+  ch.on('broadcast', { event: 'room' }, ({ payload }) => {
+    const r = (payload as { room?: unknown }).room;
+    if (typeof r === 'string' && /^[A-Z0-9]{2,12}$/.test(r)) cb(r);
+  });
+  ch.subscribe();
+  return () => void sb().removeChannel(ch);
+}
