@@ -3,7 +3,7 @@
 - Deck: https://claude.ai/artifact/SEXLE3Tk9BPBrZR3Wbhyzi
 - Demo script doc: https://claude.ai/artifact/1tKKNN3gnYTC4vVHyV16Ro
 
-Placeholders still to fill before presenting: [team name] on slide 14.
+Team: Byte Me (Mithun Sidhaarth and Pramish Bhusal).
 
 ## Slide text
 
@@ -228,6 +228,6 @@ Lastcall
 Nothing important dies in the queue.
 Live demo: lastcall-a9c.pages.dev/lastcall
 Code: github.com/MithunSidhaarth/lastcall
-Team: [team name]
+Team Byte Me
 
 > Notes: End on the line, then go straight to questions. Leave this slide up during Q and A so the links stay visible. Likely questions: why not earliest-deadline-first alone (priority is a sponsor rule, so it ranks first and deadline breaks ties); what about starvation (there's an optional aging toggle, off for Test 1 so priority order is pure); will it run on a microcontroller (the core has no timers or I/O, so a fixed-memory C port is the next step).

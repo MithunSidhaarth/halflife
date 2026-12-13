@@ -2,7 +2,7 @@
 
 Live deck: https://claude.ai/artifact/5q7UTDCGTHnG8fyrtnawyD · Fonts: Geist (titles and body), Geist Mono (labels and data), Instrument Serif italic (taglines).
 
-Still open: [team name].
+Team: Byte Me (Mithun Sidhaarth and Pramish Bhusal).
 
 ## Slide 1 · cover
 
@@ -255,8 +255,9 @@ Speaker notes: Left side: three views of one app, the hub, the phones and the ar
 [diagram]
 Born late. Die on time.
 Keys that live only inside their window. A crowd that has to agree.
+Team Byte Me · Mithun Sidhaarth and Pramish Bhusal
 halflife-1qs.pages.dev
-?hl=hub · ?hl=node · ?hl=arena · github.com/MithunSidhaarth/lastcall · Team: [team name]
+?hl=hub · ?hl=node · ?hl=arena · github.com/MithunSidhaarth/lastcall
 Thank you12 / 12
 
 Speaker notes: Close on the line and leave this slide up for questions, so the join link stays on screen. Likely questions: what stops an insider keeping a key (nothing, we say so; erasure protects against honest late action); what if attackers bring k phones (they need k guardian approvals from people, inside ten seconds); clock skew (hub beacons keep phones within one 1 s epoch); is EMBER secure (educational, v0 broken on purpose, v2 resists the attacks we showed); why one frame (the same fields answer all four specs, which removes the seams where bugs live).
