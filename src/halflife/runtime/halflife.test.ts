@@ -256,6 +256,57 @@ describe('crowd quorum release', () => {
       expect(al.fireAt).toBe(rec.quorum!.fireAt);
     }
   });
+  test('dead guardian re-forms quorum within detection window; fresh guardians can fire', async () => {
+    // 4 nodes: a, b, c (from beforeEach) + d. Guardians = [a, b, c], k=2.
+    // Mute a + b simultaneously -> 0 reachable guardians left < k-0=2.
+    // c and d are still online (eligible >= 2) -> hub re-forms with c+d, fires when both approve.
+    const d = new HLNode(bus, { clock, name: 'Seat 4' });
+    await d.start(0);
+    const runAll4 = async (ms: number) => {
+      for (let i = 0; i < ms; i += 50) {
+        t += 50;
+        hub.tick(); a.tick(); b.tick(); c.tick(); d.tick();
+        await settle();
+      }
+    };
+    await runAll4(2000); // let d join
+
+    const id = hub.alert('EVACUATE NOW', 7, 0, undefined, [a.id, b.id, c.id])!;
+    await runAll4(600);
+    const rec = hub.alerts.get(id)!;
+    expect(rec.quorum?.k).toBe(2);
+
+    // drop both a and b
+    a.muted = true;
+    b.muted = true;
+    // NODE_TIMEOUT_MS = 5 s; run 6 s to trigger detection
+    await runAll4(6000);
+
+    // old quorum must be failed
+    expect(rec.quorum!.failed).toBe(true);
+
+    // a fresh quorum alert must exist
+    const reformed = [...hub.alerts.values()].find((r) => r.text === 'EVACUATE NOW' && r !== rec);
+    expect(reformed).toBeDefined();
+    // incident event must name the lost guardians with their seat locations
+    expect(hub.events.some((e) => e.tone === 'bad' && e.text.includes('INCIDENT') && e.text.includes('seat'))).toBe(true);
+    expect(hub.events.some((e) => e.text.includes('re-forming quorum'))).toBe(true);
+
+    // wait for shares to be dealt to new guardians
+    await runAll4(800);
+    const freshRec = reformed!;
+    expect(freshRec.quorum).toBeDefined();
+
+    // find c's and d's pending approvals and fire both
+    const cPending = c.pendingApproval();
+    const dPending = d.pendingApproval();
+    if (cPending) c.approve(freshRec.seq);
+    if (dPending) d.approve(freshRec.seq);
+    await runAll4(2000);
+
+    // quorum must have fired
+    expect(freshRec.quorum!.firedAt).toBeDefined();
+  });
   test('without quorum the command dies with its keys', async () => {
     const id = hub.alert('OPEN FLOODGATES', 7, 0, undefined, [a.id, b.id, c.id])!;
     await runAll(600);

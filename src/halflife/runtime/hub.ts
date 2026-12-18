@@ -397,6 +397,32 @@ export class Hub extends Observable {
         this.heals.push(heal);
         if (this.heals.length > 60) this.heals.shift();
         this.event('bad', `${n.name} unreachable: silent ${(heal.detectMs / 1000).toFixed(1)} s. Re-routed ${r.rerouted} node(s) in ${r.ms.toFixed(1)} ms${r.cutOff ? `, ${r.cutOff} cut off` : ''}.`);
+
+        // quorum re-form: if a dropped guardian makes k unreachable, re-deal with current online nodes
+        for (const rec of this.alerts.values()) {
+          const q = rec.quorum;
+          if (!q || q.firedAt || q.failed) continue;
+          if (!q.guardians.some((g) => g.id === n.id)) continue;
+          const reachable = q.guardians.filter((g) => {
+            const gn = this.nodes.get(g.id);
+            return gn && gn.status === 'online' && !q.shares.has(g.x);
+          }).length;
+          if (reachable >= q.k - q.shares.size) continue;
+          q.failed = true;
+          // report every lost guardian with their seat location
+          const lostGuardians = q.guardians
+            .map((g) => ({ g, nd: this.nodes.get(g.id) }))
+            .filter(({ nd }) => !nd || nd.status !== 'online')
+            .map(({ g, nd }) => `${g.name} (seat ${(nd?.seat ?? -1) + 1})`);
+          this.event('bad', `INCIDENT: "${rec.text}" quorum broken — ${lostGuardians.length} guardian(s) went silent: ${lostGuardians.join(', ')}. Something may be wrong at their location(s).`);
+          const eligible = [...this.nodes.values()].filter((nd) => nd.status === 'online' && nd.kdev);
+          if (eligible.length >= 2) {
+            this.event('warn', `"${rec.text}" re-forming quorum with ${eligible.length} remaining online node(s).`);
+            this.alert(rec.text, rec.prio, 0, rec.zone, eligible.map((nd) => nd.id));
+          } else {
+            this.event('warn', `"${rec.text}" quorum cannot re-form: too few nodes online. Command will not fire.`);
+          }
+        }
       }
     }
     if (changed) this.changed();
@@ -436,9 +462,12 @@ export class Hub extends Observable {
       acks: new Map(), target: 0, repairs: 0, zone: zone?.length ? zone.slice(0, 255) : undefined,
     };
     if (quorum && this.mode === 'v2') {
-      const pool = [...this.nodes.values()].filter((n) => n.status === 'online' && n.kdev && n.hop < 255);
+      // explicit IDs bypass the hop check (caller takes responsibility); auto-pick requires routing
+      const pool = Array.isArray(quorum)
+        ? [...this.nodes.values()].filter((n) => n.status === 'online' && n.kdev && (quorum as number[]).includes(n.id))
+        : [...this.nodes.values()].filter((n) => n.status === 'online' && n.kdev && n.hop < 255);
       const chosen = Array.isArray(quorum)
-        ? pool.filter((n) => quorum.includes(n.id))
+        ? pool
         : [...pool.filter((n) => !n.virtual), ...pool.filter((n) => n.virtual).sort(() => Math.random() - 0.5)].slice(0, 5);
       if (chosen.length >= 2) {
         const n = chosen.length;
